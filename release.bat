@@ -26,6 +26,8 @@ if errorlevel 1 (
     exit /b 1
 )
 
+dotnet publish src\Flyout\Desktop -c Release -o Win64\Release\Flyout
+if errorlevel 1 exit /b 1
 echo Build successful.
 
 :: ============================================
@@ -76,7 +78,7 @@ if exist "%ARCHIVE_NAME%.zip" del "%ARCHIVE_NAME%.zip"
 :: Create ZIP using PowerShell
 :: Use temp staging folder to ensure correct archive structure
 powershell -NoProfile -Command ^
-    "$staging = 'build_temp'; " ^
+    "$staging = 'build_temp\release'; " ^
     "$archive = '%ARCHIVE_NAME%.zip'; " ^
     "if (Test-Path $staging) { Remove-Item $staging -Recurse -Force }; " ^
     "New-Item -ItemType Directory -Path $staging | Out-Null; " ^
@@ -91,6 +93,8 @@ powershell -NoProfile -Command ^
     "$missing = $filesToCopy | Where-Object { -not (Test-Path $_.Src) } | ForEach-Object { $_.Src }; " ^
     "if ($missing) { Write-Host 'ERROR: Missing files:' $missing -ForegroundColor Red; exit 1 }; " ^
     "$filesToCopy | ForEach-Object { Copy-Item $_.Src $_.Dst }; " ^
+    "Get-ChildItem Win64\Release\Flyout -File -Exclude *.pdb | Copy-Item -Destination $staging -ErrorAction Stop; " ^
+    "Copy-Item FLYOUT.md -Destination $staging -ErrorAction Stop; " ^
     "if (Test-Path $archive) { Remove-Item $archive -Force }; " ^
     "Compress-Archive -Path \"$staging\*\" -DestinationPath $archive; " ^
     "Remove-Item $staging -Recurse -Force; " ^

@@ -1,0 +1,182 @@
+<Window x:Class="Bqc.Flyout"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="Bluetooth Quick Connect" Width="386" Height="395" MinWidth="335" MinHeight="278"
+ WindowStyle="None" ResizeMode="CanResize" ShowInTaskbar="False" UseLayoutRounding="True"
+ Background="{DynamicResource Panel}" Foreground="{DynamicResource Text}" FontFamily="Segoe UI" FontSize="13">
+ <WindowChrome.WindowChrome>
+  <WindowChrome CaptionHeight="0" ResizeBorderThickness="5" GlassFrameThickness="0" CornerRadius="0" />
+ </WindowChrome.WindowChrome>
+ <Window.Resources>
+  <SolidColorBrush x:Key="Panel" Color="#222224"/>
+  <SolidColorBrush x:Key="Text" Color="#FAFAFA"/>
+  <SolidColorBrush x:Key="Sub" Color="#BDBDC3"/>
+  <SolidColorBrush x:Key="Line" Color="#18FFFFFF"/>
+  <SolidColorBrush x:Key="Accent" Color="#82CDFF"/>
+  <Style TargetType="Button">
+   <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+   <Setter Property="Background" Value="Transparent"/>
+   <Setter Property="Padding" Value="10,7"/>
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="Button">
+      <Border x:Name="Surface" Padding="{TemplateBinding Padding}" Background="{TemplateBinding Background}" CornerRadius="4">
+       <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
+      </Border>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Background" Value="{DynamicResource Line}"/></Trigger>
+       <Trigger Property="IsPressed" Value="True"><Setter TargetName="Surface" Property="Opacity" Value="0.65"/></Trigger>
+       <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Surface" Property="Opacity" Value="0.45"/></Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
+  </Style>
+  <Style x:Key="Glyph" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+   <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/><Setter Property="Width" Value="38"/>
+  </Style>
+  <Style TargetType="TextBlock" x:Key="Label">
+   <Setter Property="FontSize" Value="12"/><Setter Property="Foreground" Value="{DynamicResource Sub}"/>
+   <Setter Property="Margin" Value="0,10,0,5"/>
+  </Style>
+  <Style TargetType="ListBox">
+   <Setter Property="Background" Value="{DynamicResource Line}"/><Setter Property="Foreground" Value="{DynamicResource Text}"/>
+   <Setter Property="BorderThickness" Value="0"/><Setter Property="MinHeight" Value="52"/>
+   <Setter Property="MaxHeight" Value="130"/>
+  </Style>
+  <Style TargetType="ListBoxItem">
+   <Setter Property="Padding" Value="6,5"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
+    <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}"><ContentPresenter/></Border>
+    <ControlTemplate.Triggers>
+     <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{DynamicResource Line}"/></Trigger>
+     <Trigger Property="IsSelected" Value="True"><Setter Property="Foreground" Value="{DynamicResource Accent}"/><Setter Property="Background" Value="{DynamicResource Line}"/></Trigger>
+    </ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style TargetType="ComboBox">
+   <Setter Property="Height" Value="32"/><Setter Property="Margin" Value="0,0,0,6"/>
+   <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="ComboBox">
+      <Grid>
+       <Border Background="{DynamicResource Line}" CornerRadius="4"/>
+       <ToggleButton Focusable="False" IsChecked="{Binding IsDropDownOpen,RelativeSource={RelativeSource TemplatedParent},Mode=TwoWay}">
+        <ToggleButton.Template>
+         <ControlTemplate TargetType="ToggleButton">
+          <Border Background="Transparent"><TextBlock Text="&#xE70D;" Foreground="{DynamicResource Text}" HorizontalAlignment="Right" VerticalAlignment="Center" FontFamily="Segoe MDL2 Assets" Margin="8"/></Border>
+         </ControlTemplate>
+        </ToggleButton.Template>
+       </ToggleButton>
+       <TextBlock x:Name="Display" Text="{TemplateBinding Text}" Margin="9,0,30,0" VerticalAlignment="Center" IsHitTestVisible="False" TextTrimming="CharacterEllipsis"/>
+       <TextBox x:Name="PART_EditableTextBox" Visibility="Collapsed" Background="Transparent" Foreground="{DynamicResource Text}" BorderThickness="0" Margin="7,0,30,0" VerticalContentAlignment="Center"/>
+       <Popup x:Name="PART_Popup" Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}" AllowsTransparency="True">
+        <Border Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Line}" BorderThickness="1" MinWidth="{Binding ActualWidth,RelativeSource={RelativeSource TemplatedParent}}">
+         <ScrollViewer MaxHeight="280" VerticalScrollBarVisibility="Auto"><ItemsPresenter/></ScrollViewer>
+        </Border>
+       </Popup>
+      </Grid>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsEditable" Value="True"><Setter TargetName="Display" Property="Visibility" Value="Collapsed"/><Setter TargetName="PART_EditableTextBox" Property="Visibility" Value="Visible"/></Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
+  </Style>
+  <Style TargetType="ComboBoxItem">
+   <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBoxItem">
+    <Border Background="{TemplateBinding Background}" Padding="9,7"><ContentPresenter/></Border>
+    <ControlTemplate.Triggers><Trigger Property="IsHighlighted" Value="True"><Setter Property="Background" Value="{DynamicResource Line}"/></Trigger></ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
+ </Window.Resources>
+ <Border Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Line}" BorderThickness="1">
+  <DockPanel Margin="6">
+   <DockPanel DockPanel.Dock="Top" Height="38" Background="Transparent" MouseLeftButtonDown="Drag">
+    <Button DockPanel.Dock="Right" Style="{StaticResource Glyph}" Click="Dismiss" Content="&#xE711;" ToolTip="Hide"/>
+    <Button DockPanel.Dock="Right" Style="{StaticResource Glyph}" x:Name="Pin" Click="PinClick" Content="&#xE718;" ToolTip="Keep on top"/>
+    <Button DockPanel.Dock="Right" Style="{StaticResource Glyph}" Click="Reload" Content="&#xE72C;" ToolTip="Refresh devices"/>
+    <TextBlock Margin="10,0" VerticalAlignment="Center" Text="Bluetooth Quick Connect" FontWeight="SemiBold"/>
+   </DockPanel>
+   <Border DockPanel.Dock="Bottom" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Line}" Padding="0,5,0,0">
+    <UniformGrid Rows="1" Height="36">
+     <Button x:Name="DevicesTab" Content="Devices" Click="Navigate"/>
+     <Button x:Name="PriorityTab" Content="Priority" Click="Navigate"/>
+     <Button x:Name="AppsTab" Content="App profiles" Click="Navigate"/>
+    </UniformGrid>
+   </Border>
+   <TextBlock DockPanel.Dock="Bottom" x:Name="Status" Margin="10,6" TextWrapping="Wrap" Foreground="{DynamicResource Accent}" FontSize="12"/>
+   <DockPanel DockPanel.Dock="Bottom" x:Name="Options" Visibility="Collapsed" Margin="8,4">
+    <Button DockPanel.Dock="Right" Click="Save" Content="Save rules" Background="{DynamicResource Line}" Foreground="{DynamicResource Accent}"/>
+    <CheckBox x:Name="Enabled" Foreground="{DynamicResource Text}" Content="Automatic switching" VerticalAlignment="Center"/>
+   </DockPanel>
+   <Grid>
+   <DockPanel x:Name="Devices">
+    <DockPanel DockPanel.Dock="Bottom" Margin="4,4,4,0">
+     <Button DockPanel.Dock="Right" Click="WindowsSettings" Content="Pair a device  ↗" ToolTip="Windows Bluetooth settings"/>
+     <Button x:Name="RadioButton" Click="SwitchRadio" HorizontalAlignment="Left" ToolTip="Toggle Bluetooth radio"/>
+    </DockPanel>
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+     <ItemsControl x:Name="Rows">
+      <ItemsControl.ItemTemplate>
+       <DataTemplate>
+        <DockPanel Height="67" Margin="1,1">
+         <Button DockPanel.Dock="Right" Style="{StaticResource Glyph}" Content="&#xE712;" Click="More" ToolTip="Device options"/>
+         <Button Click="Toggle" HorizontalContentAlignment="Stretch" ToolTip="{Binding Action}">
+          <DockPanel>
+           <TextBlock DockPanel.Dock="Left" FontFamily="Segoe MDL2 Assets" FontSize="22" VerticalAlignment="Center" Margin="2,0,16,0" Text="{Binding Icon}"/>
+           <TextBlock DockPanel.Dock="Right" Text="{Binding Level}" VerticalAlignment="Center" Foreground="{DynamicResource Accent}"/>
+           <StackPanel VerticalAlignment="Center">
+            <TextBlock FontSize="14" Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+            <TextBlock Text="{Binding State}" FontSize="12" Margin="0,3,0,0">
+             <TextBlock.Style><Style TargetType="TextBlock">
+              <Setter Property="Foreground" Value="{DynamicResource Sub}"/>
+              <Style.Triggers><DataTrigger Binding="{Binding Connected}" Value="True"><Setter Property="Foreground" Value="{DynamicResource Accent}"/></DataTrigger></Style.Triggers>
+             </Style></TextBlock.Style>
+            </TextBlock>
+           </StackPanel>
+          </DockPanel>
+         </Button>
+        </DockPanel>
+       </DataTemplate>
+      </ItemsControl.ItemTemplate>
+     </ItemsControl>
+    </ScrollViewer>
+   </DockPanel>
+   <ScrollViewer x:Name="Priority" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Margin="10,5">
+    <StackPanel>
+     <TextBlock Text="First available device wins. Leave a list empty to keep Windows in control." TextWrapping="Wrap"/>
+     <TextBlock Text="Playback" Style="{StaticResource Label}"/>
+     <DockPanel><Button DockPanel.Dock="Right" Content="Add" Click="AddOutput"/><ComboBox x:Name="Outputs"/></DockPanel>
+     <ListBox x:Name="OutputList"/>
+     <StackPanel Orientation="Horizontal" Tag="output">
+      <Button Content="↑  Up" Click="MoveUp"/><Button Content="↓  Down" Click="MoveDown"/><Button Content="Remove" Click="Remove"/>
+     </StackPanel>
+     <TextBlock Text="Recording" Style="{StaticResource Label}"/>
+     <DockPanel><Button DockPanel.Dock="Right" Content="Add" Click="AddInput"/><ComboBox x:Name="Inputs"/></DockPanel>
+     <ListBox x:Name="InputList"/>
+     <StackPanel Orientation="Horizontal" Tag="input">
+      <Button Content="↑  Up" Click="MoveUp"/><Button Content="↓  Down" Click="MoveDown"/><Button Content="Remove" Click="Remove"/>
+     </StackPanel>
+    </StackPanel>
+   </ScrollViewer>
+   <ScrollViewer x:Name="Apps" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Margin="10,5">
+    <StackPanel>
+     <TextBlock Text="While this app is in front, change Windows defaults. Missing devices fall back to priority." TextWrapping="Wrap"/>
+     <TextBlock Text="Executable name, e.g. Discord.exe" Style="{StaticResource Label}"/>
+     <ComboBox x:Name="ProcessName" IsEditable="True"/>
+     <TextBlock Text="Playback" Style="{StaticResource Label}"/><ComboBox x:Name="AppOutput"/>
+     <TextBlock Text="Recording" Style="{StaticResource Label}"/><ComboBox x:Name="AppInput"/>
+     <StackPanel Orientation="Horizontal">
+      <Button Content="Add or update" Click="AddProfile" Foreground="{DynamicResource Accent}"/>
+      <Button Content="Remove selected" Click="RemoveProfile"/>
+     </StackPanel>
+     <ListBox x:Name="Profiles" SelectionChanged="EditProfile"/>
+    </StackPanel>
+   </ScrollViewer>
+   </Grid>
+  </DockPanel>
+ </Border>
+</Window>

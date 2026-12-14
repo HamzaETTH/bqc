@@ -20,3 +20,6 @@ themes/
 tools/
 docs/
 /tests/BQCTests.identcache
+
+**/bin/
+**/obj/

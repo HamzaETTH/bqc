@@ -26,6 +26,8 @@ if errorlevel 1 (
     exit /b 1
 )
 
+dotnet publish src\Flyout\Desktop -c Debug -o Win64\Debug
+if errorlevel 1 exit /b 1
 echo Build successful.
 
 endlocal

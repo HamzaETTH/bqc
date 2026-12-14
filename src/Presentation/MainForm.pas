@@ -258,6 +258,7 @@ uses
   App.Bootstrap,
   App.SettingsPresenter,
   App.DpiScaling,
+  UI.Flyout,
   UI.WindowPositioner,
   App.DeviceDisplayItemBuilder,
   SettingsForm;
@@ -502,6 +503,12 @@ begin
 
   // Start REST API server if enabled
   StartRestApiServer;
+
+  if StartFlyout then
+  begin
+    Application.ShowMainForm := False;
+    Visible := False;
+  end;
 
   LogDebug('FormCreate: Complete', ClassName);
 end;
@@ -1177,6 +1184,8 @@ end;
 
 procedure TFormMain.HandleHotkeyTriggered(Sender: TObject);
 begin
+  if not Visible and ToggleFlyout then
+    Exit;
   LogDebug('HandleHotkeyTriggered: Visible=%s, IsMinimized=%s', [
     BoolToStr(Visible, True), BoolToStr(IsMinimized, True)
   ], ClassName);
@@ -1199,6 +1208,8 @@ end;
 
 procedure TFormMain.HandleTrayToggleVisibility(Sender: TObject);
 begin
+  if not Visible and ToggleFlyout then
+    Exit;
   LogDebug('HandleTrayToggleVisibility: Called, Visible=%s, IsMinimized=%s', [
     BoolToStr(Visible, True), BoolToStr(IsMinimized, True)
   ], ClassName);

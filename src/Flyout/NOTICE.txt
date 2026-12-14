@@ -1,0 +1,6 @@
+BQC custom flyout and automation, GPL-3.0. See LICENSE.txt.
+CoreAudio.cs and the Bluetooth kernel streaming implementation in Audio.cs
+are adapted from Chris Poulter's bluetooth-audio-switch (MIT).
+See BluetoothAudioSwitch.LICENSE.txt and https://github.com/chrispoulter/bluetooth-audio-switch.
+The other reference projects informed behavior only. No code from
+WindowsAudioSwitcher, PauseMyBluetooth, SoundSwitch or EarTrumpet is bundled.

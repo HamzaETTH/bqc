@@ -1,5 +1,7 @@
 # Bluetooth Quick Connect
 
+**Custom branch.** See [the flyout guide](FLYOUT.md) for the EarTrumpet-style tray UI, Windows device blocking, audio priority, foreground profiles, CLI, and build instructions. The original Delphi app is described below.
+
 A Windows tray application for quick Bluetooth device management.
 
 ![Screenshot](img/bqc.png)
