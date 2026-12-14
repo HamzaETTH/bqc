@@ -160,7 +160,7 @@
        <DataTemplate>
         <DockPanel Height="44" Margin="0,1">
          <Button DockPanel.Dock="Right" Style="{StaticResource Glyph}" Width="38" Margin="8,0,0,0" Content="&#xE712;" Click="More" ToolTip="Device options"/>
-         <Button Click="Toggle" HorizontalContentAlignment="Stretch" Padding="9,3,4,3">
+         <Button Click="Toggle" HorizontalContentAlignment="Stretch" Padding="9,3,12,3">
           <Button.ToolTip><TextBlock><Run Text="{Binding Action, Mode=OneWay}"/> <Run Text="{Binding Name, Mode=OneWay}"/></TextBlock></Button.ToolTip>
           <DockPanel>
            <TextBlock DockPanel.Dock="Left" FontFamily="Segoe MDL2 Assets" FontSize="19" VerticalAlignment="Center" Margin="1,0,11,0" Text="{Binding Icon}"/>
