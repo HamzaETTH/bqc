@@ -16,8 +16,8 @@ using Forms = System.Windows.Forms;
 
 namespace Bqc;
 
-internal record Preferences(Rules Rules, double Width = 386, double Height = 395,
-    double? Left = null, double? Top = null, bool Pinned = false)
+internal record Preferences(Rules Rules, double Width = 354, double Height = 258,
+    double? Left = null, double? Top = null, bool Pinned = false, bool? AutoHeight = null)
 {
     static readonly string FileName = Path.Combine(Environment.GetFolderPath(
         Environment.SpecialFolder.LocalApplicationData), "BQC", "flyout.json");

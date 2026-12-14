@@ -27,6 +27,13 @@ var rules = new Rules
                 new("Game.exe", null, new("M", "Mic"))]
 };
 rules = JsonSerializer.Deserialize<Rules>(JsonSerializer.Serialize(rules))!;
+var empty = new Rules { Enabled = true };
+var priorityOnly = rules with { Profiles = [] };
+var disabled = rules with { Enabled = false };
+Check(!empty.NeedsForeground() && !empty.NeedsAudio(), "no work with empty rules");
+Check(!disabled.NeedsForeground() && !disabled.NeedsAudio(), "no work while disabled");
+Check(!priorityOnly.NeedsForeground() && priorityOnly.NeedsAudio(), "priority never watches processes");
+Check(rules.NeedsForeground() && rules.NeedsAudio(), "enabled profiles request foreground events");
 Check(rules.Choose("chat.EXE", false, ["A","B","C"])?.Id == "C", "foreground override after JSON roundtrip");
 Check(rules.Choose("chat.exe", false, ["B"])?.Id == "B", "offline override uses available priority");
 Check(rules.Choose("game.exe", false, ["A","B"])?.Id == "A", "independent priority for unspecified flow");

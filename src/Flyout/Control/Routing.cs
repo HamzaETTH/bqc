@@ -17,6 +17,9 @@ public record Rules
     public List<Target> Inputs { get; init; } = [];
     public List<Profile> Profiles { get; init; } = [];
 
+    public bool NeedsForeground() => Enabled && Profiles.Count > 0;
+    public bool NeedsAudio() => Enabled && (Outputs.Count > 0 || Inputs.Count > 0 || Profiles.Count > 0);
+
     public Target? Choose(string app, bool input, HashSet<string> active)
     {
         var profile = Profiles.FirstOrDefault(p => p.App.Equals(app, StringComparison.OrdinalIgnoreCase));

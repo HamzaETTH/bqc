@@ -41,7 +41,9 @@ Audio devices use kernel streaming reconnect/disconnect requests matched by cont
 
 The foreground application takes precedence for each direction. Missing or unspecified targets fall back to the first active priority entry. With no applicable target the app restores the previous available defaults for that direction. Disable switching and save, or quit normally, to restore available prior defaults. Restoration is in memory and cannot run after a forced shutdown.
 
-The app listens for foreground changes and rechecks endpoints every two seconds. It changes system-wide console, multimedia and communications defaults. Applications with explicit output settings may ignore changes. While enabled, a rule can override a manual default change.
+With switching off or no saved rules, there is no automation timer or foreground listener. Priority alone rechecks audio endpoints every two seconds. Only enabled app profiles listen for foreground changes, with a two-second fallback if Windows cannot install the listener. The executable dropdown lists visible apps only when opened. Bluetooth device refresh runs while the Devices tab is visible.
+
+The app changes system-wide console, multimedia and communications defaults. Applications with explicit output settings may ignore changes. While enabled, a rule can override a manual default change.
 
 ## Build and test
 

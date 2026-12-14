@@ -1,3 +1,4 @@
+using System.Windows.Automation;
 using System.Windows.Input;
 using System.Windows.Media.Imaging;
 using Windows.Devices.Radios;
@@ -11,7 +12,8 @@ public partial class Flyout : Window
     readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(2) };
     bool scanning, busy, quitting, menuOpen;
     Radio? radio;
-    double deviceHeight;
+    double deviceHeight, deviceWidth;
+    bool autoHeight;
     List<Device> devices = [];
     readonly Target automatic = new("", "Use priority");
     string? automationError;
@@ -34,11 +36,13 @@ public partial class Flyout : Window
         var brightness = (accent.R * 3 + accent.G * 6 + accent.B) / 10;
         Resources["Accent"] = new SolidColorBrush(light && brightness > 145 ? Color.FromRgb(0, 91, 166)
             : !light && brightness < 155 ? Color.FromRgb(124, 201, 255) : Color.FromRgb(accent.R, accent.G, accent.B));
-        Width = prefs.Width;
-        Height = deviceHeight = prefs.Height;
+        var legacyDefault = prefs.AutoHeight == null && prefs.Width == 386 && prefs.Height == 395;
+        autoHeight = prefs.AutoHeight ?? (legacyDefault || prefs.Top == null);
+        Width = deviceWidth = legacyDefault ? 354 : prefs.Width;
+        Height = deviceHeight = legacyDefault ? 258 : prefs.Height;
         var area = SystemParameters.WorkArea;
-        Left = prefs.Left ?? area.Right - Width - 12;
-        Top = prefs.Top ?? area.Bottom - Height - 12;
+        Left = (prefs.Left + prefs.Width ?? area.Right - 12) - Width;
+        Top = (prefs.Top + prefs.Height ?? area.Bottom - 12) - Height;
         if (!System.Windows.Forms.Screen.AllScreens.Any(s =>
             s.WorkingArea.IntersectsWith(new System.Drawing.Rectangle((int)Left, (int)Top, 100, 30))))
         {
@@ -52,6 +56,16 @@ public partial class Flyout : Window
         foreach (var item in prefs.Rules.Inputs) InputList.Items.Add(item);
         foreach (var item in prefs.Rules.Profiles) Profiles.Items.Add(item);
         Page(DevicesTab);
+        foreach (var element in new FrameworkElement[] { Rows, Status, OutputList, InputList, Profiles })
+        {
+            element.SizeChanged += (_, _) => FitContent();
+            // Collapsing an empty list does not raise SizeChanged. Wait for its
+            // associated buttons to collapse before measuring the page again.
+            element.IsVisibleChanged += (_, _) =>
+            {
+                if (IsVisible) Dispatcher.InvokeAsync(FitContent, DispatcherPriority.Loaded);
+            };
+        }
         timer.Tick += (_, _) => Refresh();
         Deactivated += (_, _) =>
         {
@@ -61,7 +75,7 @@ public partial class Flyout : Window
         Closing += (_, e) => { if (!quitting) { e.Cancel = true; HidePanel(); } };
     }
 
-    internal void Start() => automation.Start();
+    internal void Start() => automation.Configure(automation.Rules);
 
     internal nint Messages(nint hwnd, int msg, nint w, nint l, ref bool handled)
     {
@@ -79,7 +93,7 @@ public partial class Flyout : Window
     {
         Show();
         Activate();
-        timer.Start();
+        timer.IsEnabled = Devices.Visibility == Visibility.Visible;
         Refresh();
     }
 
@@ -87,8 +101,9 @@ public partial class Flyout : Window
     {
         try
         {
-            var height = Devices.Visibility == Visibility.Visible ? Height : deviceHeight;
-            new Preferences(replacement ?? automation.Rules, Width, height, Left, Top + Height - height, Topmost).Save();
+            RememberDeviceSize();
+            new Preferences(replacement ?? automation.Rules, deviceWidth, deviceHeight,
+                Left + Width - deviceWidth, Top + Height - deviceHeight, Topmost, autoHeight).Save();
             return true;
         }
         catch (Exception e) { MessageBox.Show(e.Message, "Could not save BQC settings"); return false; }
@@ -125,24 +140,18 @@ public partial class Flyout : Window
     void Navigate(object sender, RoutedEventArgs e)
     {
         Page((Button)sender);
+        timer.IsEnabled = sender == DevicesTab && IsVisible;
         if (sender != DevicesTab) LoadAudio();
+        else Refresh();
     }
 
     void Page(Button tab)
     {
         var settings = tab != DevicesTab;
-        if (settings && Devices.Visibility == Visibility.Visible)
-        {
-            deviceHeight = Height;
-            var bottom = Top + Height;
-            Height = Math.Max(Height, Math.Min(575, SystemParameters.WorkArea.Height));
-            Top = Math.Max(SystemParameters.VirtualScreenTop, bottom - Height);
-        }
-        else if (!settings && Devices.Visibility != Visibility.Visible)
-        {
-            Top += Height - deviceHeight;
-            Height = deviceHeight;
-        }
+        RememberDeviceSize();
+        var right = Left + Width;
+        Width = settings ? Math.Max(386, deviceWidth) : deviceWidth;
+        Left = Math.Max(SystemParameters.VirtualScreenLeft, right - Width);
         foreach (var button in new[] { DevicesTab, PriorityTab, AppsTab })
         {
             button.Foreground = (Brush)Resources[button == tab ? "Accent" : "Text"];
@@ -153,6 +162,33 @@ public partial class Flyout : Window
         Priority.Visibility = tab == PriorityTab ? Visibility.Visible : Visibility.Collapsed;
         Apps.Visibility = tab == AppsTab ? Visibility.Visible : Visibility.Collapsed;
         Status.Text = automationError ?? "";
+        FitContent();
+    }
+
+    void RememberDeviceSize()
+    {
+        if (Devices.Visibility != Visibility.Visible) return;
+        if (Math.Abs(Height - deviceHeight) > 1) autoHeight = false;
+        deviceHeight = Height;
+        deviceWidth = Width;
+    }
+
+    // Keep the bottom tabs anchored while fitting the visible controls. Long lists scroll.
+    void FitContent()
+    {
+        var devicePage = Devices.Visibility == Visibility.Visible;
+        var height = deviceHeight;
+        if (!devicePage || (autoHeight && Rows.ItemsSource != null))
+        {
+            var root = (FrameworkElement)Content;
+            root.Measure(new Size(Width, double.PositiveInfinity));
+            height = Math.Clamp(Math.Ceiling(root.DesiredSize.Height), MinHeight,
+                Math.Max(MinHeight, Math.Min(650, SystemParameters.WorkArea.Height - 24)));
+        }
+        if (devicePage) deviceHeight = height;
+        if (Height == height) return;
+        Top = Math.Max(SystemParameters.VirtualScreenTop, Top + Height - height);
+        Height = height;
     }
 
     void Reload(object sender, RoutedEventArgs e)
@@ -168,16 +204,33 @@ public partial class Flyout : Window
         try
         {
             var found = await Task.Run(Bluetooth.Read);
-            if (!devices.SequenceEqual(found)) Rows.ItemsSource = devices = found;
+            if (Rows.ItemsSource == null || !devices.SequenceEqual(found))
+            {
+                RememberDeviceSize();
+                Rows.ItemsSource = devices = found;
+                if (Devices.Visibility == Visibility.Visible)
+                    await Dispatcher.InvokeAsync(FitContent, DispatcherPriority.Loaded);
+            }
             if (found.Count == 0) Status.Text = "No paired Classic Bluetooth devices found.";
             else if (Status.Text.StartsWith("No paired")) Status.Text = "";
             radio = (await Radio.GetRadiosAsync()).FirstOrDefault(r => r.Kind == RadioKind.Bluetooth);
-            RadioButton.IsEnabled = radio != null;
-            RadioButton.Content = "Bluetooth   " + (radio?.State.ToString() ?? "unavailable");
-            RadioButton.Foreground = (Brush)Resources[radio?.State == RadioState.On ? "Accent" : "Sub"];
+            DisplayRadio(radio?.State);
         }
         catch (Exception e) { Status.Text = e.Message; }
         finally { scanning = false; }
+    }
+
+    internal void DisplayRadio(RadioState? state)
+    {
+        RadioButton.IsEnabled = state is RadioState.On or RadioState.Off;
+        RadioStateText.Text = state?.ToString() ?? "unavailable";
+        RadioButton.Background = state switch
+        {
+            RadioState.On => new SolidColorBrush(Color.FromRgb(20, 110, 73)),
+            RadioState.Off => new SolidColorBrush(Color.FromRgb(166, 49, 57)),
+            _ => Brushes.DimGray
+        };
+        AutomationProperties.SetName(RadioButton, "Bluetooth " + RadioStateText.Text);
     }
 
     async void SwitchRadio(object sender, RoutedEventArgs e)
@@ -260,14 +313,21 @@ public partial class Flyout : Window
             var endpoints = await Task.Run(() => Audio.Read());
             Fill(Outputs, AppOutput, endpoints.Where(d => !d.Input));
             Fill(Inputs, AppInput, endpoints.Where(d => d.Input));
-            var text = ProcessName.Text;
-            ProcessName.ItemsSource = Process.GetProcesses().Select(p =>
-            {
-                using (p) { try { return p.MainWindowHandle != 0 ? p.ProcessName + ".exe" : ""; } catch { return ""; } }
-            }).Where(s => s != "").Distinct().Order().ToArray();
-            ProcessName.Text = text;
         }
         catch (Exception e) { Status.Text = e.Message; }
+    }
+
+    async void LoadApps(object sender, EventArgs e)
+    {
+        try
+        {
+            var names = await Task.Run(WindowApps.Visible);
+            if (!ProcessName.IsDropDownOpen) return;
+            var text = ProcessName.Text;
+            ProcessName.ItemsSource = names;
+            ProcessName.Text = text;
+        }
+        catch (Exception error) { Status.Text = error.Message; }
     }
 
     void Fill(ComboBox priority, ComboBox apps, IEnumerable<Endpoint> endpoints)
@@ -342,17 +402,16 @@ public partial class Flyout : Window
             Profiles = Profiles.Items.Cast<Profile>().ToList()
         };
         if (!Persist(rules)) return;
-        automation.Rules = rules;
         automationError = null;
-        Status.Text = automation.Rules.Enabled ? "Automatic switching on" : "Saved • Automatic switching off";
-        automation.Schedule();
+        Status.Text = rules.NeedsAudio() ? "Automatic switching on" : "Saved • No active rules";
+        automation.Configure(rules);
     }
 
     internal void RenderPreview(string directory)
     {
         Rows.ItemsSource = Task.Run(Bluetooth.Read).GetAwaiter().GetResult();
         var radios = Task.Run(async () => await Radio.GetRadiosAsync()).GetAwaiter().GetResult();
-        RadioButton.Content = "Bluetooth   " + (radios.FirstOrDefault(r => r.Kind == RadioKind.Bluetooth)?.State.ToString() ?? "unavailable");
+        DisplayRadio(radios.FirstOrDefault(r => r.Kind == RadioKind.Bluetooth)?.State);
         var endpoints = Audio.Read();
         Fill(Outputs, AppOutput, endpoints.Where(d => !d.Input));
         Fill(Inputs, AppInput, endpoints.Where(d => d.Input));
