@@ -33,7 +33,12 @@
    </Setter>
   </Style>
   <Style x:Key="Glyph" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-   <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/><Setter Property="Width" Value="38"/>
+   <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/><Setter Property="Width" Value="35"/>
+  </Style>
+  <Style TargetType="CheckBox">
+   <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+   <Setter Property="VerticalContentAlignment" Value="Center"/>
+   <Setter Property="Margin" Value="0,4"/>
   </Style>
   <Style TargetType="TextBlock" x:Key="Label">
    <Setter Property="FontSize" Value="12"/><Setter Property="Foreground" Value="{DynamicResource Sub}"/>
@@ -100,14 +105,19 @@
    <DockPanel DockPanel.Dock="Top" Height="34" Background="Transparent" MouseLeftButtonDown="Drag">
     <Button DockPanel.Dock="Right" Style="{StaticResource Glyph}" Click="Dismiss" Content="&#xE711;" ToolTip="Hide"/>
     <Button DockPanel.Dock="Right" Style="{StaticResource Glyph}" x:Name="Pin" Click="PinClick" Content="&#xE718;" ToolTip="Keep on top"/>
+    <Button DockPanel.Dock="Right" Style="{StaticResource Glyph}" x:Name="SettingsTab" Click="Navigate" Content="&#xE713;" ToolTip="Settings" AutomationProperties.Name="Settings"/>
     <Button DockPanel.Dock="Right" Style="{StaticResource Glyph}" Click="Reload" Content="&#xE72C;" ToolTip="Refresh devices"/>
     <TextBlock Margin="10,0" VerticalAlignment="Center" Text="Bluetooth Quick Connect" FontWeight="SemiBold"/>
    </DockPanel>
+   <DockPanel DockPanel.Dock="Top" x:Name="PausePanel" Margin="8,2" Visibility="Collapsed">
+    <Button DockPanel.Dock="Right" Click="ResumeClick" Content="Resume" Foreground="{DynamicResource Accent}"/>
+    <TextBlock x:Name="PauseLabel" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center"/>
+   </DockPanel>
    <Border DockPanel.Dock="Bottom" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Line}" Padding="0,5,0,0">
     <UniformGrid Rows="1" Height="32">
-     <Button x:Name="DevicesTab" Content="Devices" Click="Navigate"/>
-     <Button x:Name="PriorityTab" Content="Priority" Click="Navigate"/>
-     <Button x:Name="AppsTab" Content="App profiles" Click="Navigate"/>
+     <Button x:Name="DevicesTab" Margin="0,0,4,0" Content="Devices" Click="Navigate"/>
+     <Button x:Name="PriorityTab" Margin="2,0" Content="Priority" Click="Navigate"/>
+     <Button x:Name="AppsTab" Margin="4,0,0,0" Content="App profiles" Click="Navigate"/>
     </UniformGrid>
    </Border>
    <TextBlock DockPanel.Dock="Bottom" x:Name="Status" Margin="9,3,9,5" TextWrapping="Wrap" Foreground="{DynamicResource Accent}" FontSize="12">
@@ -115,6 +125,7 @@
      <Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers>
     </Style></TextBlock.Style>
    </TextBlock>
+   <Button DockPanel.Dock="Bottom" x:Name="ApplyOptions" Visibility="Collapsed" Margin="8,4" Click="SaveSettings" Content="Save settings" Background="{DynamicResource Line}" Foreground="{DynamicResource Accent}"/>
    <DockPanel DockPanel.Dock="Bottom" x:Name="Options" Visibility="Collapsed" Margin="8,4">
     <Button DockPanel.Dock="Right" Click="Save" Content="Save rules" Background="{DynamicResource Line}" Foreground="{DynamicResource Accent}"/>
     <CheckBox x:Name="Enabled" Foreground="{DynamicResource Text}" Content="Automatic switching" VerticalAlignment="Center"/>
@@ -148,16 +159,22 @@
       <ItemsControl.ItemTemplate>
        <DataTemplate>
         <DockPanel Height="44" Margin="0,1">
-         <Button DockPanel.Dock="Right" Style="{StaticResource Glyph}" Margin="8,0,0,0" Content="&#xE712;" Click="More" ToolTip="Device options"/>
+         <Button DockPanel.Dock="Right" Style="{StaticResource Glyph}" Width="38" Margin="8,0,0,0" Content="&#xE712;" Click="More" ToolTip="Device options"/>
          <Button Click="Toggle" HorizontalContentAlignment="Stretch" Padding="9,3,4,3">
           <Button.ToolTip><TextBlock><Run Text="{Binding Action, Mode=OneWay}"/> <Run Text="{Binding Name, Mode=OneWay}"/></TextBlock></Button.ToolTip>
           <DockPanel>
            <TextBlock DockPanel.Dock="Left" FontFamily="Segoe MDL2 Assets" FontSize="19" VerticalAlignment="Center" Margin="1,0,11,0" Text="{Binding Icon}"/>
            <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="6,0,0,0">
-            <TextBlock Text="{Binding State}" FontSize="12" HorizontalAlignment="Right">
+            <TextBlock FontSize="12" HorizontalAlignment="Right">
              <TextBlock.Style><Style TargetType="TextBlock">
+              <Setter Property="Text" Value="{Binding State}"/>
               <Setter Property="Foreground" Value="{DynamicResource Sub}"/>
-              <Style.Triggers><DataTrigger Binding="{Binding Connected}" Value="True"><Setter Property="Foreground" Value="{DynamicResource Accent}"/></DataTrigger></Style.Triggers>
+              <Style.Triggers>
+               <DataTrigger Binding="{Binding Connected}" Value="True"><Setter Property="Foreground" Value="{DynamicResource Accent}"/></DataTrigger>
+               <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=Button}}" Value="True">
+                <Setter Property="Text" Value="{Binding Action}"/><Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+               </DataTrigger>
+              </Style.Triggers>
              </Style></TextBlock.Style>
             </TextBlock>
             <TextBlock Text="{Binding Level}" FontSize="11" HorizontalAlignment="Right" Foreground="{DynamicResource Accent}">
@@ -194,9 +211,10 @@
    </ScrollViewer>
    <ScrollViewer x:Name="Apps" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Margin="10,5">
     <StackPanel>
-     <TextBlock Text="While this app is in front, change Windows defaults. Missing devices fall back to priority." TextWrapping="Wrap"/>
+     <TextBlock Text="Foreground takes precedence. Running apps follow in list order, then device priority." TextWrapping="Wrap"/>
      <TextBlock Text="Executable name, e.g. Discord.exe" Style="{StaticResource Label}"/>
      <ComboBox x:Name="ProcessName" IsEditable="True" DropDownOpened="LoadApps"/>
+     <ComboBox x:Name="TriggerMode" SelectedIndex="0" AutomationProperties.Name="When to switch"/>
      <TextBlock Text="Playback" Style="{StaticResource Label}"/><ComboBox x:Name="AppOutput"/>
      <TextBlock Text="Recording" Style="{StaticResource Label}"/><ComboBox x:Name="AppInput"/>
      <StackPanel Orientation="Horizontal">
@@ -204,6 +222,39 @@
       <Button Content="Remove selected" Click="RemoveProfile" Visibility="{Binding ElementName=Profiles, Path=Visibility}"/>
      </StackPanel>
      <ListBox x:Name="Profiles" SelectionChanged="EditProfile"/>
+     <StackPanel Orientation="Horizontal" Visibility="{Binding ElementName=Profiles, Path=Visibility}">
+      <Button Content="↑  Up" Click="ProfileUp"/><Button Content="↓  Down" Click="ProfileDown"/>
+     </StackPanel>
+    </StackPanel>
+   </ScrollViewer>
+   <ScrollViewer x:Name="SettingsPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Margin="10,4">
+    <StackPanel>
+     <TextBlock Text="Audio" FontWeight="SemiBold" Foreground="{DynamicResource Accent}"/>
+     <TextBlock Text="Pause rules after a manual device change" Style="{StaticResource Label}"/>
+     <ComboBox x:Name="HoldTime" AutomationProperties.Name="Manual override duration"/>
+     <CheckBox x:Name="Memory" Content="Restore each playback device’s volume on reconnect"/>
+     <TextBlock Text="Battery" FontWeight="SemiBold" Foreground="{DynamicResource Accent}" Margin="0,11,0,3"/>
+     <DockPanel>
+      <Button DockPanel.Dock="Right" Click="TestAlert" Content="Test alert" Margin="5,0,0,5"/>
+      <ComboBox x:Name="AlertLevel" AutomationProperties.Name="Low battery alert threshold"/>
+     </DockPanel>
+     <CheckBox x:Name="ShowBattery" Content="Show battery percentage on the tray icon"/>
+     <TextBlock Text="For connected devices that report charge to Windows." TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Sub}"/>
+     <TextBlock Text="Tray and startup" FontWeight="SemiBold" Foreground="{DynamicResource Accent}" Margin="0,11,0,3"/>
+     <CheckBox x:Name="RunAtLogin" Content="Start in the tray when I sign in"/>
+     <TextBlock Text="Middle-click the tray icon" Style="{StaticResource Label}"/>
+     <ComboBox x:Name="MiddleClick" AutomationProperties.Name="Middle-click action"/>
+     <Grid Margin="0,3,0,0">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+      <StackPanel>
+       <TextBlock Text="Appearance" Style="{StaticResource Label}"/>
+       <ComboBox x:Name="ThemeMode" AutomationProperties.Name="Appearance"/>
+      </StackPanel>
+      <StackPanel Grid.Column="2">
+       <TextBlock Text="Flyout shortcut" Style="{StaticResource Label}"/>
+       <Button x:Name="Shortcut" Background="{DynamicResource Line}" Click="CaptureShortcut" PreviewKeyDown="ShortcutKey" Height="32" ToolTip="Click, then press a shortcut. Backspace clears it."/>
+      </StackPanel>
+     </Grid>
     </StackPanel>
    </ScrollViewer>
    </Grid>

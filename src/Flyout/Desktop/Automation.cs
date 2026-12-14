@@ -5,6 +5,10 @@ namespace Bqc;
 internal sealed class Automation
 {
     private readonly Router router = new();
+    private readonly VolumeMemory volumes = new();
+    private static readonly string VolumeFile = Path.Combine(Environment.GetFolderPath(
+        Environment.SpecialFolder.LocalApplicationData), "BQC", "volumes.json");
+    private bool volumesLoaded, volumeActive, resumeRequested;
     private readonly SemaphoreSlim serial = new(1);
     private readonly WinEvent callback;
     private nint hook;
@@ -13,6 +17,12 @@ internal sealed class Automation
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(2) };
     public Rules Rules { get; private set; }
     public event Action<string>? Error;
+    public event Action<string>? PauseChanged;
+    public void Resume()
+    {
+        resumeRequested = true;
+        Schedule(false);
+    }
 
     public Automation(Rules rules)
     {
@@ -31,15 +41,15 @@ internal sealed class Automation
             UnhookWinEvent(hook);
             hook = 0;
         }
-        timer.IsEnabled = rules.NeedsAudio();
+        timer.IsEnabled = rules.NeedsAudio() || rules.RememberVolume;
         // When the final rule goes away, restore any overrides once.
-        if (timer.IsEnabled || wasEnabled) timer.Dispatcher.InvokeAsync(() => Schedule(true));
+        if (timer.IsEnabled || wasEnabled || volumeActive) timer.Dispatcher.InvokeAsync(() => Schedule(true));
     }
 
     private bool pending, foregroundDirty;
     private async void Schedule(bool refreshApp)
     {
-        if (stopping || (!Rules.NeedsAudio() && !wasEnabled)) return;
+        if (stopping || (!timer.IsEnabled && !wasEnabled && !volumeActive)) return;
         foregroundDirty |= refreshApp;
         if (pending) return;
         pending = true;
@@ -50,14 +60,23 @@ internal sealed class Automation
             if (stopping) return;
             var rules = Rules;
             var lookup = rules.NeedsForeground() && foregroundDirty;
+            var resume = resumeRequested;
+            resumeRequested = false;
             foregroundDirty = false;
             wasEnabled |= rules.NeedsAudio();
+            volumeActive = rules.RememberVolume;
             await Task.Run(() =>
             {
+                if (resume) router.Resume();
                 if (!rules.NeedsForeground()) lastApp = "";
                 else if (lookup) lastApp = WindowApps.Foreground(lastApp);
-                router.Apply(rules, lastApp, Audio.Read(), Audio.Current, Audio.Set);
+                var running = rules.NeedsRunning() ? WindowApps.Running(rules.Profiles) : null;
+                var endpoints = Audio.Read();
+                router.Apply(rules, lastApp, endpoints, Audio.Current, Audio.Set, running);
+                if (rules.RememberVolume) TrackVolume(endpoints);
+                else volumes.Reset();
             });
+            PauseChanged?.Invoke(router.PauseText);
             wasEnabled = rules.NeedsAudio();
         }
         catch (Exception e) { Error?.Invoke(e.Message); }
@@ -65,6 +84,23 @@ internal sealed class Automation
     }
 
     private bool wasEnabled;
+
+    private void TrackVolume(List<Endpoint> endpoints)
+    {
+        if (!volumesLoaded)
+        {
+            volumesLoaded = true;
+            if (File.Exists(VolumeFile))
+                foreach (var pair in System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, float>>(
+                    File.ReadAllText(VolumeFile)) ?? [])
+                    volumes.Levels[pair.Key] = pair.Value;
+        }
+        if (!volumes.Update(endpoints, Audio.ReadVolume, Audio.SetVolume)) return;
+        Directory.CreateDirectory(Path.GetDirectoryName(VolumeFile)!);
+        File.WriteAllText(VolumeFile + ".tmp", System.Text.Json.JsonSerializer.Serialize(volumes.Levels));
+        File.Move(VolumeFile + ".tmp", VolumeFile, true);
+    }
+
     public async Task Stop()
     {
         stopping = true;
@@ -86,6 +122,31 @@ internal sealed class Automation
 
 internal static class WindowApps
 {
+    public static HashSet<string> Running(IEnumerable<Profile> profiles)
+    {
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var profile in profiles.Where(p => p.Running))
+        {
+            var matches = Process.GetProcessesByName(Path.GetFileNameWithoutExtension(profile.App));
+            foreach (var process in matches)
+            {
+                using (process)
+                {
+                    try { if (process.SessionId == Session) names.Add(profile.App); }
+                    catch (InvalidOperationException) { } // Exited during enumeration.
+                }
+            }
+        }
+        return names;
+    }
+
+    private static readonly int Session = CurrentSession();
+    private static int CurrentSession()
+    {
+        using var process = Process.GetCurrentProcess();
+        return process.SessionId;
+    }
+
     public static string Foreground(string previous)
     {
         GetWindowThreadProcessId(GetForegroundWindow(), out int id);

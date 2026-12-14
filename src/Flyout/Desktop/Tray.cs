@@ -1,0 +1,179 @@
+using Forms = System.Windows.Forms;
+using Drawing = System.Drawing;
+using Windows.Devices.Bluetooth;
+using Windows.Devices.Enumeration;
+
+namespace Bqc;
+
+public partial class Flyout
+{
+    private Forms.NotifyIcon? tray;
+    private Drawing.Icon? currentIcon;
+    private string iconText = "";
+    private DeviceWatcher? watcher;
+    private BatteryPolicy batteryPolicy = new();
+    private readonly DispatcherTimer batteryTimer = new() { Interval = TimeSpan.FromMinutes(1) };
+    private bool checkingBattery;
+
+    internal void AttachTray(Forms.NotifyIcon icon)
+    {
+        tray = icon;
+        SetIcon(null);
+        tray.ContextMenuStrip = new Forms.ContextMenuStrip();
+        tray.ContextMenuStrip.Items.Add("Open BQC", null, (_, _) => Reveal());
+        tray.ContextMenuStrip.Items.Add("Settings", null, (_, _) => OpenSettings());
+        tray.ContextMenuStrip.Items.Add("Resume automatic switching", null, (_, _) => automation.Resume());
+        tray.ContextMenuStrip.Items.Add("Exit", null, async (_, _) => await Exit());
+        tray.MouseClick += (_, e) =>
+        {
+            if (e.Button == Forms.MouseButtons.Left) ToggleWindow();
+            else if (e.Button == Forms.MouseButtons.Middle) MiddleAction();
+        };
+        tray.Visible = true;
+        if (!SetShortcut(options)) Notify("BQC shortcut unavailable", "Choose another shortcut in Settings.");
+    }
+
+    private void OpenSettings()
+    {
+        Page(SettingsTab);
+        Reveal();
+        LoadSettings();
+    }
+
+    private async void MiddleAction()
+    {
+        var action = options.Middle;
+        if (action == "show") { ToggleWindow(); return; }
+        if (action == "settings") { OpenSettings(); return; }
+        if (string.IsNullOrEmpty(action) || busy) return;
+        busy = true;
+        try
+        {
+            var result = await Task.Run(() => Bluetooth.Execute("toggle", action));
+            Notify("Bluetooth Quick Connect", result);
+        }
+        catch (Exception ex) { Notify("Bluetooth action failed", ex.Message); }
+        finally { busy = false; Refresh(); CheckBattery(); }
+    }
+
+    private void Notify(string title, string message)
+    {
+        if (tray != null) tray.ShowBalloonTip(5000, title, message, Forms.ToolTipIcon.Info);
+        else MessageBox.Show(message, title);
+    }
+
+    private void TestAlert(object sender, RoutedEventArgs e)
+    {
+        var threshold = AlertLevel.SelectedIndex > 0 ? Thresholds[AlertLevel.SelectedIndex] : 20;
+        Notify("Low battery • Test", $"Example headphones have {threshold}% remaining.");
+    }
+
+    private void ConfigureBattery()
+    {
+        batteryTimer.Tick -= BatteryTick;
+        batteryTimer.Stop();
+        StopWatching();
+        SetIcon(null);
+        if (options.Threshold <= 0 && !options.BatteryIcon) return;
+        batteryTimer.Tick += BatteryTick;
+        batteryTimer.Start();
+        try
+        {
+            watcher = DeviceInformation.CreateWatcher(BluetoothDevice.GetDeviceSelectorFromPairingState(true),
+                new[] { "System.Devices.Aep.IsConnected" }, DeviceInformationKind.AssociationEndpoint);
+            watcher.Added += WatchAdded;
+            watcher.Updated += WatchUpdated;
+            watcher.Removed += WatchUpdated;
+            watcher.Start();
+        }
+        catch (Exception) { StopWatching(); } // Minute timer also works on adapters without a watcher.
+        Dispatcher.InvokeAsync(CheckBattery);
+    }
+
+    private void StopWatching()
+    {
+        if (watcher == null) return;
+        watcher.Added -= WatchAdded;
+        watcher.Updated -= WatchUpdated;
+        watcher.Removed -= WatchUpdated;
+        if (watcher.Status is DeviceWatcherStatus.Started or DeviceWatcherStatus.EnumerationCompleted)
+            watcher.Stop();
+        watcher = null;
+    }
+
+    private void WatchAdded(DeviceWatcher source, DeviceInformation info)
+    {
+        if (source.Status == DeviceWatcherStatus.EnumerationCompleted) Dispatcher.InvokeAsync(CheckBattery);
+    }
+
+    private void WatchUpdated(DeviceWatcher source, DeviceInformationUpdate change)
+    {
+        if (change.Properties.Count == 0 || change.Properties.ContainsKey("System.Devices.Aep.IsConnected"))
+            Dispatcher.InvokeAsync(CheckBattery);
+    }
+
+    private void BatteryTick(object? sender, EventArgs e) => CheckBattery();
+
+    private async void CheckBattery()
+    {
+        if (checkingBattery || !batteryTimer.IsEnabled || quitting || timer.IsEnabled) return;
+        checkingBattery = true;
+        try
+        {
+            var found = await Task.Run(Bluetooth.Read);
+            if (!quitting) UpdateBattery(found);
+        }
+        catch (Exception ex) { Status.Text = ex.Message; }
+        finally { checkingBattery = false; }
+    }
+
+    private void UpdateBattery(List<Device> found)
+    {
+        if (!batteryTimer.IsEnabled) return;
+        var alerts = batteryPolicy.Check(found, options.Threshold);
+        if (alerts.Count > 0)
+            Notify("Low Bluetooth battery", string.Join(Environment.NewLine, alerts.Select(d => $"{d.Name} • {d.Battery}% remaining")));
+        SetIcon(options.BatteryIcon ? BatteryPolicy.Indicator(found, options.Middle) : null);
+    }
+
+    private void SetIcon(Device? device)
+    {
+        if (tray == null) return;
+        var label = device == null ? "BQC • Bluetooth Quick Connect" : $"BQC • {device.Name} • {device.Battery}%";
+        if (iconText == label) return;
+        var old = currentIcon;
+        currentIcon = MakeIcon(device?.Battery);
+        tray.Icon = currentIcon;
+        tray.Text = label[..Math.Min(label.Length, 63)];
+        iconText = label;
+        old?.Dispose();
+    }
+
+    internal static Drawing.Icon MakeIcon(int? level)
+    {
+        using var image = new Drawing.Bitmap(32, 32);
+        using (var g = Drawing.Graphics.FromImage(image))
+        {
+            g.SmoothingMode = Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            var blue = Drawing.Color.FromArgb(110, 196, 255);
+            if (level is int percent)
+            {
+                using var brush = new Drawing.SolidBrush(percent <= 15 ? Drawing.Color.Orange : blue);
+                using var font = new Drawing.Font("Segoe UI", percent == 100 ? 17 : 23, Drawing.FontStyle.Bold, Drawing.GraphicsUnit.Pixel);
+                using var format = new Drawing.StringFormat { Alignment = Drawing.StringAlignment.Center, LineAlignment = Drawing.StringAlignment.Center };
+                g.TextRenderingHint = Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+                g.DrawString(percent.ToString(), font, brush, new Drawing.PointF(16, 15), format);
+            }
+            else
+            {
+                using var pen = new Drawing.Pen(blue, 3.2f) { LineJoin = Drawing.Drawing2D.LineJoin.Round };
+                g.DrawLines(pen, new Drawing.PointF[] { new(7, 8), new(24, 22), new(16, 29), new(16, 3), new(24, 10), new(7, 24) });
+            }
+        }
+        var handle = image.GetHicon();
+        try { using var raw = Drawing.Icon.FromHandle(handle); return (Drawing.Icon)raw.Clone(); }
+        finally { DestroyIcon(handle); }
+    }
+
+    [DllImport("user32.dll")] static extern bool DestroyIcon(nint icon);
+}

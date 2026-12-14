@@ -36,7 +36,7 @@ public static class Bluetooth
         const string prefix = "System.Devices.Aep.";
         string[] properties = [prefix + "IsConnected", prefix + "ContainerId", prefix + "DeviceAddress",
             prefix + "Bluetooth.Cod.Major"];
-        var nodes = DeviceNode.Read().ToLookup(n => n.Address);
+        var nodes = DeviceNode.Read(includeBatterySources: true).ToLookup(n => n.Address);
         var result = new List<Device>();
         var paired = await DeviceInformation.FindAllAsync(BluetoothDevice.GetDeviceSelectorFromPairingState(true),
             properties, DeviceInformationKind.AssociationEndpoint).AsTask().WaitAsync(TimeSpan.FromSeconds(8));
@@ -47,7 +47,8 @@ public static class Bluetooth
             if (address.Length != 12 || !address.All(Uri.IsHexDigit)) continue;
             var node = nodes[address].Count() == 1 ? nodes[address].First() : null;
             result.Add(new(address, info.Name, Value(0) is true, node?.Blocked == true,
-                node != null, Value(1) is Guid guid ? guid : Guid.Empty, node?.Battery, Convert.ToInt32(Value(3)) == 4));
+                node != null, Value(1) is Guid guid ? guid : Guid.Empty, Value(0) is true ? node?.Battery : null,
+                Convert.ToInt32(Value(3)) == 4));
         }
         // A disabled device can disappear from the paired AEP list.
         foreach (var node in nodes.SelectMany(group => group).Where(n => n.Blocked))

@@ -69,9 +69,87 @@ Run("");
 Check(string.Concat(state) == "AAAZZZ", "higher priority returned");
 Run("", false);
 Check(state.SequenceEqual(defaults), "per-role restore on disable");
+var background = new Rules
+{
+    Enabled = true,
+    Profiles = [new("Discord.exe", new("C", "Calls"), new("M", "Mic"), true),
+                new("Music.exe", new("B", "Speakers"), null, true)]
+};
+var running = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "discord.exe", "Music.exe" };
+Check(!background.NeedsForeground() && background.NeedsRunning(), "running profiles skip foreground hooks");
+Check(!disabled.NeedsRunning() && !empty.NeedsRunning() && !priorityOnly.NeedsRunning(), "no unnecessary running app queries");
+Check(background.Choose("", false, ["B","C"], running)?.Id == "C", "running profile list order");
+Check(background.Choose("", false, ["B"], running)?.Id == "B", "offline background fallback");
+background.Profiles.Add(new("Game.exe", new("A", "Headphones"), null));
+Check(background.Choose("game.exe", false, ["A","C"], running)?.Id == "A", "foreground beats background");
+Check(background.Choose("game.exe", true, ["M"], running)?.Id == "M", "independent running mic");
+Check(JsonSerializer.Deserialize<Profile>("""{"App":"legacy.exe","Output":null,"Input":null}""")?.Running == false,
+    "legacy profiles use foreground");
+
+var now = DateTimeOffset.UtcNow;
+var timed = rules with { OverrideMinutes = 15 };
+void Auto(int minutes, string app = "") => router.Apply(timed, app, endpoints,
+    (input, role) => state[(input ? 3 : 0) + role],
+    (id, role) => state[(id is "Z" or "M" ? 3 : 0) + role] = id, timestamp: now.AddMinutes(minutes));
+Auto(0);
+Auto(1);
+Check(router.PauseText == "", "own changes do not pause");
+state[0] = state[1] = state[2] = "B";
+Auto(2, "Chat.exe");
+Check(string.Concat(state) == "BBBMMM" && router.PauseText.Contains("Playback"), "manual output holds, input still switches");
+Auto(16);
+Check(state[1] == "B", "manual hold survives focus change");
+Auto(17);
+Check(state[1] == "A" && router.PauseText == "", "automatic resume at expiry");
+state[1] = "B";
+Auto(18);
+router.Resume();
+Auto(19);
+Check(state[1] == "A", "resume now");
+state[1] = "B";
+Auto(20);
+endpoints.RemoveAll(e => e.Id == "B");
+Auto(21);
+Check(state[1] == "A" && router.PauseText == "", "manual device removal resumes priority");
+endpoints.RemoveAll(e => e.Id == "A");
+state[1] = "X";
+Auto(22,"Chat.exe");
+Check(state[1] == "C" && router.PauseText == "", "automatic device fallback does not pause");
+
+var battery = new BatteryPolicy();
+var low = first with { Battery = 20, Connected = true };
+Check(battery.Check([low], 0).Count == 0, "battery monitoring off");
+Check(battery.Check([first, second with { Connected = true }], 20).Count == 0, "no invented battery values");
+Check(battery.Check([low], 20).Count == 1 && battery.Check([low], 20).Count == 0, "alert once at threshold");
+Check(battery.Check([low with { Battery = 45 }], 20).Count == 0 && battery.Check([low], 20).Count == 1,
+    "rearm after charge");
+var other = second with { Connected = true, Battery = 12 };
+Check(BatteryPolicy.Indicator([low, other], null) == other && BatteryPolicy.Indicator([low, other], low.Address) == low,
+    "tray prioritizes favorite then lowest reported charge");
+var order = DeviceOrder.Move([first, second], [first.Address, "missing", second.Address], first.Address, 1);
+Check(order.SequenceEqual(new[] { second.Address, "missing", first.Address }), "preserve absent device position");
+Check(DeviceOrder.Sort([first, second], order).First() == second, "custom order overrides connection sort");
+
+var memory = new VolumeMemory();
+var speaker = new Endpoint("Speaker", "Speaker", false, true, null, null);
+var mic = speaker with { Id = "Mic", Input = true };
+var applied = new List<float>();
+float Read(string id) => id == "Speaker" ? 0.37f : throw new Exception("unexpected input read");
+void Write(string id, float level) => applied.Add(level);
+memory.Update([speaker, mic], Read, Write);
+memory.Update([speaker, mic], Read, Write);
+Check(applied.Count == 0, "never change volume at launch or during continuous playback");
+memory.Update([mic], Read, Write);
+memory.Update([speaker, mic], Read, Write);
+Check(applied.SequenceEqual(new[] { 0.37f }), "restore volume only on reconnect");
+memory.Reset();
+memory.Update([speaker], Read, Write);
+Check(applied.Count == 1, "re-enabling memory learns current playback volume");
 if (args.Contains("--live"))
 {
     var live = Audio.Read(true);
+    foreach (var ep in live.Where(e => !e.Input && e.Active))
+        Check(Audio.ReadVolume(ep.Id) is >= 0 and <= 1, "read playback volume " + ep.Name);
     var devices = await Bluetooth.Read();
     Check(devices.Count == devices.DistinctBy(d => d.Address).Count(), "unique device addresses");
     foreach (var flow in new[] { true, false })

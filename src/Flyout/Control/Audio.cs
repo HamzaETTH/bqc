@@ -92,6 +92,36 @@ public static class Audio
         return accepted;
     }
 
+    private static IAudioEndpointVolume Volume(string id)
+    {
+        Enumerator().GetDevice(id, out var device);
+        var iid = typeof(IAudioEndpointVolume).GUID;
+        device.Activate(ref iid, ComIds.ClsCtxAll, 0, out var instance);
+        return (IAudioEndpointVolume)instance;
+    }
+
+    public static float ReadVolume(string id)
+    {
+        Volume(id).GetMasterVolumeLevelScalar(out var value);
+        return value;
+    }
+
+    public static void SetVolume(string id, float value) =>
+        Volume(id).SetMasterVolumeLevelScalar(Math.Clamp(value, 0, 1), 0);
+
+    // Vtable order from the Windows SDK endpointvolume.h. Never touch mute or gain on input devices.
+    [ComImport, Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IAudioEndpointVolume
+    {
+        void RegisterControlChangeNotify();
+        void UnregisterControlChangeNotify();
+        void GetChannelCount();
+        void SetMasterVolumeLevel();
+        void SetMasterVolumeLevelScalar(float level, nint context);
+        void GetMasterVolumeLevel();
+        void GetMasterVolumeLevelScalar(out float level);
+    }
+
     public static string? Current(bool input, int role)
     {
         try

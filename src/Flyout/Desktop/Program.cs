@@ -19,6 +19,7 @@ namespace Bqc;
 internal record Preferences(Rules Rules, double Width = 354, double Height = 258,
     double? Left = null, double? Top = null, bool Pinned = false, bool? AutoHeight = null)
 {
+    public AppOptions Options { get; init; } = new();
     static readonly string FileName = Path.Combine(Environment.GetFolderPath(
         Environment.SpecialFolder.LocalApplicationData), "BQC", "flyout.json");
 
@@ -59,15 +60,8 @@ internal static class Program
             using var tray = new Forms.NotifyIcon();
             if (host == null)
             {
-                tray.Icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
-                tray.Text = "BQC • Bluetooth Quick Connect";
-                tray.ContextMenuStrip = new Forms.ContextMenuStrip();
-                tray.ContextMenuStrip.Items.Add("Open BQC", null, (_, _) => window.Reveal());
-                tray.ContextMenuStrip.Items.Add("Exit", null, async (_, _) => await window.Exit());
-                tray.MouseClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) window.ToggleWindow(); };
-                tray.Visible = true;
                 HwndSource.FromHwnd(handle)!.AddHook(window.Messages);
-                if (!RegisterHotKey(handle, 1, 0x4003, 'B')) tray.Text = "BQC • Ctrl+Alt+B unavailable";
+                window.AttachTray(tray);
             }
             else
             {
@@ -97,5 +91,4 @@ internal static class Program
         }
     }
 
-    [DllImport("user32.dll")] static extern bool RegisterHotKey(nint handle, int id, uint modifiers, uint key);
 }

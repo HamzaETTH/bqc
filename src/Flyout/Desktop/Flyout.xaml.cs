@@ -2,7 +2,6 @@ using System.Windows.Automation;
 using System.Windows.Input;
 using System.Windows.Media.Imaging;
 using Windows.Devices.Radios;
-using Microsoft.Win32;
 
 namespace Bqc;
 
@@ -21,21 +20,20 @@ public partial class Flyout : Window
     internal Flyout(Preferences prefs)
     {
         InitializeComponent();
+        options = prefs.Options;
+        foreach (var list in new ItemsControl[] { Rows, OutputList, InputList, Profiles }) EnableReorder(list);
+        TriggerMode.ItemsSource = new[] { "Foreground  ·  while focused", "Running  ·  including in the background" };
+        TriggerMode.SelectedIndex = 0;
         automation = new(prefs.Rules);
         automation.Error += message => Status.Text = automationError = message;
-        var light = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
-            "AppsUseLightTheme", 0) is 1;
-        if (light)
+        automation.PauseChanged += text =>
         {
-            Resources["Panel"] = Brushes.WhiteSmoke;
-            Resources["Text"] = Brushes.Black;
-            Resources["Sub"] = Brushes.DimGray;
-            Resources["Line"] = new SolidColorBrush(Color.FromArgb(22, 0, 0, 0));
-        }
-        var accent = SystemParameters.WindowGlassColor;
-        var brightness = (accent.R * 3 + accent.G * 6 + accent.B) / 10;
-        Resources["Accent"] = new SolidColorBrush(light && brightness > 145 ? Color.FromRgb(0, 91, 166)
-            : !light && brightness < 155 ? Color.FromRgb(124, 201, 255) : Color.FromRgb(accent.R, accent.G, accent.B));
+            if (PauseLabel.Text == text) return;
+            PauseLabel.Text = text;
+            PausePanel.Visibility = text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+            FitContent();
+        };
+        ApplyTheme();
         var legacyDefault = prefs.AutoHeight == null && prefs.Width == 386 && prefs.Height == 395;
         autoHeight = prefs.AutoHeight ?? (legacyDefault || prefs.Top == null);
         Width = deviceWidth = legacyDefault ? 354 : prefs.Width;
@@ -75,11 +73,15 @@ public partial class Flyout : Window
         Closing += (_, e) => { if (!quitting) { e.Cancel = true; HidePanel(); } };
     }
 
-    internal void Start() => automation.Configure(automation.Rules);
+    internal void Start()
+    {
+        automation.Configure(automation.Rules);
+        ConfigureBattery();
+    }
 
     internal nint Messages(nint hwnd, int msg, nint w, nint l, ref bool handled)
     {
-        if (msg == 0x0312 && w == 1) ToggleWindow();
+        if (msg == 0x0312 && w == hotkeyId && hotkeyId != 0) ToggleWindow();
         return 0;
     }
 
@@ -103,7 +105,8 @@ public partial class Flyout : Window
         {
             RememberDeviceSize();
             new Preferences(replacement ?? automation.Rules, deviceWidth, deviceHeight,
-                Left + Width - deviceWidth, Top + Height - deviceHeight, Topmost, autoHeight).Save();
+                Left + Width - deviceWidth, Top + Height - deviceHeight, Topmost, autoHeight)
+                { Options = options }.Save();
             return true;
         }
         catch (Exception e) { MessageBox.Show(e.Message, "Could not save BQC settings"); return false; }
@@ -122,6 +125,8 @@ public partial class Flyout : Window
         if (quitting) return;
         quitting = true;
         timer.Stop();
+        batteryTimer.Stop();
+        StopWatching();
         Persist();
         try { await automation.Stop(); }
         catch (Exception e) { MessageBox.Show(e.Message, "Could not restore audio defaults"); }
@@ -141,7 +146,8 @@ public partial class Flyout : Window
     {
         Page((Button)sender);
         timer.IsEnabled = sender == DevicesTab && IsVisible;
-        if (sender != DevicesTab) LoadAudio();
+        if (sender == SettingsTab) LoadSettings();
+        else if (sender != DevicesTab) LoadAudio();
         else Refresh();
     }
 
@@ -152,13 +158,14 @@ public partial class Flyout : Window
         var right = Left + Width;
         Width = settings ? Math.Max(386, deviceWidth) : deviceWidth;
         Left = Math.Max(SystemParameters.VirtualScreenLeft, right - Width);
-        foreach (var button in new[] { DevicesTab, PriorityTab, AppsTab })
+        foreach (var button in new[] { DevicesTab, PriorityTab, AppsTab, SettingsTab })
         {
             button.Foreground = (Brush)Resources[button == tab ? "Accent" : "Text"];
             button.Background = button == tab ? (Brush)Resources["Line"] : Brushes.Transparent;
         }
         Devices.Visibility = settings ? Visibility.Collapsed : Visibility.Visible;
-        Options.Visibility = settings ? Visibility.Visible : Visibility.Collapsed;
+        Options.Visibility = tab == AppsTab || tab == PriorityTab ? Visibility.Visible : Visibility.Collapsed;
+        ApplyOptions.Visibility = SettingsPanel.Visibility = tab == SettingsTab ? Visibility.Visible : Visibility.Collapsed;
         Priority.Visibility = tab == PriorityTab ? Visibility.Visible : Visibility.Collapsed;
         Apps.Visibility = tab == AppsTab ? Visibility.Visible : Visibility.Collapsed;
         Status.Text = automationError ?? "";
@@ -194,6 +201,7 @@ public partial class Flyout : Window
     void Reload(object sender, RoutedEventArgs e)
     {
         if (Devices.Visibility == Visibility.Visible) Refresh();
+        else if (SettingsPanel.Visibility == Visibility.Visible) LoadSettings();
         else LoadAudio();
     }
 
@@ -204,6 +212,9 @@ public partial class Flyout : Window
         try
         {
             var found = await Task.Run(Bluetooth.Read);
+            UpdateBattery(found);
+            found = DeviceOrder.Sort(found, options.Order);
+            if (dragging) return;
             if (Rows.ItemsSource == null || !devices.SequenceEqual(found))
             {
                 RememberDeviceSize();
@@ -254,6 +265,7 @@ public partial class Flyout : Window
 
     void More(object sender, RoutedEventArgs e)
     {
+        if (dragging) return;
         var button = (Button)sender;
         var device = (Device)button.DataContext;
         var menu = new ContextMenu { PlacementTarget = button };
@@ -261,6 +273,13 @@ public partial class Flyout : Window
             IsEnabled = device.CanBlock };
         block.Click += (_, _) => Operate(device, true);
         menu.Items.Add(block);
+        var index = devices.IndexOf(device);
+        var up = new MenuItem { Header = "Move up", IsEnabled = index > 0 };
+        var down = new MenuItem { Header = "Move down", IsEnabled = index >= 0 && index < devices.Count - 1 };
+        up.Click += (_, _) => MoveDevice(device.Address, index - 1);
+        down.Click += (_, _) => MoveDevice(device.Address, index + 1);
+        menu.Items.Add(up);
+        menu.Items.Add(down);
         menu.Items.Add(new MenuItem { Header = device.Address, IsEnabled = false });
         menuOpen = true;
         menu.Closed += (_, _) => menuOpen = false;
@@ -269,6 +288,7 @@ public partial class Flyout : Window
 
     void Toggle(object sender, RoutedEventArgs e)
     {
+        if (dragging) return;
         var device = (Device)((Button)sender).DataContext;
         Operate(device, device.Blocked);
     }
@@ -353,7 +373,7 @@ public partial class Flyout : Window
     void Move(ListBox list, int offset)
     {
         var next = list.SelectedIndex + offset;
-        if (list.SelectedItem is not Target target || next < 0 || next >= list.Items.Count) return;
+        if (list.SelectedItem is not object target || next < 0 || next >= list.Items.Count) return;
         list.Items.Remove(target);
         list.Items.Insert(next, target);
         list.SelectedIndex = next;
@@ -369,6 +389,7 @@ public partial class Flyout : Window
     {
         if (Profiles.SelectedItem is not Profile p) return;
         ProcessName.Text = p.App;
+        TriggerMode.SelectedIndex = p.Running ? 1 : 0;
         AppOutput.SelectedItem = AppOutput.Items.Cast<Target>().FirstOrDefault(t => t.Id == p.Output?.Id) ?? automatic;
         AppInput.SelectedItem = AppInput.Items.Cast<Target>().FirstOrDefault(t => t.Id == p.Input?.Id) ?? automatic;
     }
@@ -379,12 +400,14 @@ public partial class Flyout : Window
         { Status.Text = "Enter the app’s executable name."; return; }
         if (!name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) name += ".exe";
         Target? Pick(ComboBox box) => box.SelectedItem is Target t && t != automatic ? t : null;
-        var profile = new Profile(name, Pick(AppOutput), Pick(AppInput));
+        var profile = new Profile(name, Pick(AppOutput), Pick(AppInput), TriggerMode.SelectedIndex == 1);
         if (profile.Output == null && profile.Input == null)
         { Status.Text = "Choose a playback or recording device."; return; }
         var old = Profiles.Items.Cast<Profile>().FirstOrDefault(p => p.App.Equals(name, StringComparison.OrdinalIgnoreCase));
+        var index = old == null ? Profiles.Items.Count : Profiles.Items.IndexOf(old);
         if (old != null) Profiles.Items.Remove(old);
-        Profiles.SelectedIndex = Profiles.Items.Add(profile);
+        Profiles.Items.Insert(index, profile);
+        Profiles.SelectedIndex = index;
         Status.Text = "Save rules to apply changes.";
     }
     void RemoveProfile(object sender, RoutedEventArgs e)
@@ -394,7 +417,7 @@ public partial class Flyout : Window
 
     void Save(object sender, RoutedEventArgs e)
     {
-        var rules = new Rules
+        var rules = automation.Rules with
         {
             Enabled = Enabled.IsChecked == true,
             Outputs = OutputList.Items.Cast<Target>().ToList(),
@@ -409,13 +432,14 @@ public partial class Flyout : Window
 
     internal void RenderPreview(string directory)
     {
-        Rows.ItemsSource = Task.Run(Bluetooth.Read).GetAwaiter().GetResult();
+        Rows.ItemsSource = devices = Task.Run(Bluetooth.Read).GetAwaiter().GetResult();
+        PopulateSettings(devices);
         var radios = Task.Run(async () => await Radio.GetRadiosAsync()).GetAwaiter().GetResult();
         DisplayRadio(radios.FirstOrDefault(r => r.Kind == RadioKind.Bluetooth)?.State);
         var endpoints = Audio.Read();
         Fill(Outputs, AppOutput, endpoints.Where(d => !d.Input));
         Fill(Inputs, AppInput, endpoints.Where(d => d.Input));
-        foreach (var tab in new[] { DevicesTab, PriorityTab, AppsTab })
+        foreach (var tab in new[] { DevicesTab, PriorityTab, AppsTab, SettingsTab })
         {
             Page(tab);
             var root = (FrameworkElement)Content;

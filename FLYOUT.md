@@ -4,10 +4,20 @@ This fork adds a Windows 10 (2004+) / Windows 11 WPF flyout and a console client
 
 ## Run it
 
-- Launch `Bqc.Flyout.exe` on its own. Click its tray icon, use Ctrl+Alt+B, or launch it again to toggle the window. Use `--tray` for a hidden start. Right-click the icon to exit.
+- Launch `Bqc.Flyout.exe` on its own. Click its tray icon, use the flyout shortcut (default Ctrl+Alt+B), or launch it again to toggle the window. Use `--tray` for a hidden start. Right-click the icon to exit. If another app owns the shortcut you can still save other preferences and change the key in Settings.
 - With the rebuilt Delphi host and flyout files side by side, launch `bqc.exe` instead. BQC owns the tray, settings, autostart and global shortcut. Shift-click the tray icon for the original list. The companion exits with its host. Without the flyout files, BQC uses its original UI.
 - Drag the header or resize a window edge. The pin keeps the panel on top. Escape hides it. The window remembers placement and pin state in `%LOCALAPPDATA%\BQC\flyout.json`. Native BQC settings stay in `bqc.ini`.
-- The flyout uses Windows device names. It lists paired Classic Bluetooth devices with present BTHENUM roots. Native BQC remains the place for BLE, pairing controls, aliases, notifications, device visibility and battery tray settings. The flyout does not import those preferences.
+- The flyout uses Windows device names and paired Classic Bluetooth devices with present BTHENUM roots. Native BQC retains its BLE, pairing, alias, notification, visibility and separate battery settings.
+- Drag device rows or choose **… → Move up / Move down**. The new order is saved immediately by Bluetooth address. Drag entries in either audio list or the profile list, then **Save rules**.
+
+## Settings
+
+Click the gear or right-click the blue tray glyph and choose **Settings**. Click **Save settings** after editing. The standalone tray supports a sign-in shortcut, system/light/dark appearance, a global shortcut and a middle-click action. Middle-click can toggle a specific paired device, open settings, show the flyout or do nothing. Click the shortcut field and press a combination with Ctrl, Alt or Win. Backspace clears it. The integrated Delphi host owns its own tray and shortcuts.
+
+- **Low battery** alerts use a threshold from 5% to 50%. A notification fires once per device at or below the threshold until a higher reading rearms it, the threshold changes or the app restarts. **Test alert** sends a sample notification. Windows notification settings may suppress popups.
+- **Tray battery** replaces the blue glyph with the percentage of the middle-click device, or the lowest reported level when that device has no reading. The glyph returns if no connected device reports a percentage. Alerts and the percentage require a battery reading from Windows. When either is enabled, the app listens for Bluetooth connection changes and checks charge once a minute in the background.
+- **Manual override** pauses rules separately for playback and recording for 5, 15, 30, 60 or 120 minutes. If you pick speakers in EarTrumpet, your microphone rule can still run. Choose **Resume** to end the pause early. Disconnecting the chosen device also ends the pause. Windows does not identify the reason for default changes. BQC infers a manual choice from an unexpected multimedia default while the active device list is unchanged. A change from another app can also count.
+- **Volume memory** samples active playback levels every two seconds and stores changes by endpoint ID in `%LOCALAPPDATA%\BQC\volumes.json`. It restores the last observed level when a device reconnects. It learns current levels at startup, leaves mute alone and never changes microphone gain. Very brief disconnects between checks can be missed.
 
 ## Connections
 
@@ -39,11 +49,11 @@ Audio devices use kernel streaming reconnect/disconnect requests matched by cont
 2. Under **App profiles**, select a running app or enter an executable such as `Discord.exe`. Pick playback, recording or both, then click **Add or update**. Select an existing entry to edit it.
 3. Turn on **Automatic switching** and click **Save rules**. This saves both tabs. Automation runs while the tray app runs.
 
-The foreground application takes precedence for each direction. Missing or unspecified targets fall back to the first active priority entry. With no applicable target the app restores the previous available defaults for that direction. Disable switching and save, or quit normally, to restore available prior defaults. Restoration is in memory and cannot run after a forced shutdown.
+**Foreground** follows the focused app. **Running** continues when the executable is minimized or in the background, including apps that remain in the tray. For each direction BQC tries the foreground profile first, then running profiles in list order, then device priority. With no applicable target the app restores the previous available defaults for that direction. Disable switching and save, or quit normally, to restore available prior defaults. Restoration is in memory and cannot run after a forced shutdown.
 
-With switching off or no saved rules, there is no automation timer or foreground listener. Priority alone rechecks audio endpoints every two seconds. Only enabled app profiles listen for foreground changes, with a two-second fallback if Windows cannot install the listener. The executable dropdown lists visible apps only when opened. Bluetooth device refresh runs while the Devices tab is visible.
+Without active profiles there is no process tracking. Only enabled foreground profiles install a foreground hook. Running profiles check the configured executable names in your session during the two-second audio checks. Priority alone only checks audio. The executable dropdown lists visible apps only when opened. The Devices view refreshes every two seconds while visible. With no active rules, volume memory or battery features, there is no background polling.
 
-The app changes system-wide console, multimedia and communications defaults. Applications with explicit output settings may ignore changes. While enabled, a rule can override a manual default change.
+The app changes system-wide console, multimedia and communications defaults. Applications with explicit output settings may ignore changes. Without manual override, an active rule can immediately replace a manual default change.
 
 ## Build and test
 

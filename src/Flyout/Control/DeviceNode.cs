@@ -7,18 +7,25 @@ namespace Bqc;
 internal record DeviceNode(string Address, uint Handle, bool Blocked)
 {
     // Resolve only Bluetooth device roots, never the radio or an arbitrary user-supplied PnP ID.
-    internal static IEnumerable<DeviceNode> Read()
+    internal static IEnumerable<DeviceNode> Read(bool includeBatterySources = false)
     {
         const uint enumerator = 1;
         Check(CM_Get_Device_ID_List_SizeW(out var size, "BTHENUM", enumerator));
         var buffer = new char[size];
         Check(CM_Get_Device_ID_ListW("BTHENUM", buffer, size, enumerator));
-        foreach (var path in new string(buffer).Split('\0', StringSplitOptions.RemoveEmptyEntries))
+        var paths = new string(buffer).Split('\0', StringSplitOptions.RemoveEmptyEntries);
+        foreach (var path in paths)
         {
             var match = Regex.Match(path, @"^BTHENUM\\DEV_([0-9A-F]{12})\\[^\\]+$", RegexOptions.IgnoreCase);
             if (!match.Success || CM_Locate_DevNodeW(out var node, path, 0) != 0) continue;
             if (CM_Get_DevNode_Status(out _, out var problem, node, 0) != 0) continue;
-            yield return new(match.Groups[1].Value.ToUpperInvariant(), node, problem == 22);
+            var address = match.Groups[1].Value.ToUpperInvariant();
+            yield return new(address, node, problem == 22)
+            {
+                Services = includeBatterySources ? paths.Where(p =>
+                    p.StartsWith(@"BTHENUM\{", StringComparison.OrdinalIgnoreCase) &&
+                    p.Contains("&" + address + "_", StringComparison.OrdinalIgnoreCase)).ToArray() : []
+            };
         }
     }
 
@@ -34,8 +41,30 @@ internal record DeviceNode(string Address, uint Handle, bool Blocked)
     public string Name => System.Text.Encoding.Unicode.GetString(
         Property(new("a45c254e-df1c-4efd-8020-67d146a850e0"), 14)).TrimEnd('\0');
 
-    public int? Battery => Property(new("104ea319-6ee2-4701-bd47-8ddbf425bbe5"), 2)
-        is [var value, ..] && value <= 100 ? value : null;
+    private string[] Services { get; init; } = [];
+
+    private int? LocalBattery()
+    {
+        foreach (var key in new[] { "104ea319-6ee2-4701-bd47-8ddbf425bbe5", "49cd1f76-5626-4b17-a4e8-18b4aa1a2213" })
+        {
+            var bytes = Property(new(key), 2);
+            if (bytes.Length is 1 or 2 or 4 && bytes[0] <= 100 && bytes.Skip(1).All(b => b == 0))
+                return bytes[0];
+        }
+        return null;
+    }
+
+    public int? Battery
+    {
+        get
+        {
+            if (LocalBattery() is int value) return value;
+            foreach (var service in Services)
+                if (CM_Locate_DevNodeW(out var handle, service, 0) == 0 &&
+                    (this with { Handle = handle }).LocalBattery() is int level) return level;
+            return null;
+        }
+    }
 
     public void SetBlocked(bool block)
     {
