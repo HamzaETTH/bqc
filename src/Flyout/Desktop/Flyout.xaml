@@ -148,7 +148,7 @@
       <ItemsControl.ItemTemplate>
        <DataTemplate>
         <DockPanel Height="44" Margin="0,1">
-         <Button DockPanel.Dock="Right" Style="{StaticResource Glyph}" Content="&#xE712;" Click="More" ToolTip="Device options"/>
+         <Button DockPanel.Dock="Right" Style="{StaticResource Glyph}" Margin="8,0,0,0" Content="&#xE712;" Click="More" ToolTip="Device options"/>
          <Button Click="Toggle" HorizontalContentAlignment="Stretch" Padding="9,3,4,3">
           <Button.ToolTip><TextBlock><Run Text="{Binding Action, Mode=OneWay}"/> <Run Text="{Binding Name, Mode=OneWay}"/></TextBlock></Button.ToolTip>
           <DockPanel>
