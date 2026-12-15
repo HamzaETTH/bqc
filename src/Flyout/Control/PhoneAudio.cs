@@ -8,6 +8,16 @@ public enum ReceiverState { Unavailable, Ready, Opening, Open }
 
 public static class PhoneAudio
 {
+    public static async Task<bool> WaitForOpen(Func<bool> opened, Func<Task> wait)
+    {
+        for (int i = 0; i < 80; i++)
+        {
+            if (opened()) return true;
+            await wait();
+        }
+        return opened();
+    }
+
     // A Windows receiver interface identifies the remote Bluetooth source.
     // Match its instance address, never a display name or a local adapter address.
     public static string? Address(string interfaceId)

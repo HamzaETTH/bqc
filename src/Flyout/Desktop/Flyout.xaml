@@ -139,9 +139,9 @@
    </DockPanel>
    <Grid>
    <DockPanel x:Name="Devices">
-    <DockPanel DockPanel.Dock="Bottom" Margin="5,4,0,6">
+    <DockPanel DockPanel.Dock="Bottom" Margin="5,2,0,4">
      <Button DockPanel.Dock="Right" Click="WindowsSettings" Content="Pair a device  ↗" ToolTip="Windows Bluetooth settings"/>
-     <Button x:Name="RadioButton" Click="SwitchRadio" HorizontalAlignment="Left" Padding="10,6"
+     <Button x:Name="RadioButton" Click="SwitchRadio" HorizontalAlignment="Left" Padding="10,4"
              ToolTip="Toggle Bluetooth radio" Foreground="White" Background="#52545A" IsEnabled="False">
       <Button.Template>
        <ControlTemplate TargetType="Button">
@@ -167,41 +167,20 @@
        <DataTemplate>
         <DockPanel Height="44" Margin="0,1">
          <Button DockPanel.Dock="Right" Style="{StaticResource Glyph}" Width="38" Margin="8,0,0,0" Content="&#xE712;" Click="More" ToolTip="Device options"/>
-         <Button DockPanel.Dock="Right" Click="SpeakerClick" Width="32" Height="32" Padding="4" FontSize="16"
-                 AutomationProperties.Name="{Binding ToolTip, RelativeSource={RelativeSource Self}}">
-          <Button.Style>
-           <Style TargetType="Button" BasedOn="{StaticResource Glyph}">
-            <Setter Property="Content" Value="&#xE767;"/>
-            <Setter Property="ToolTip" Value="Play phone audio on this PC"/>
-            <Style.Triggers>
-             <DataTrigger Binding="{Binding Receiver}" Value="Unavailable"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
-             <DataTrigger Binding="{Binding Receiver}" Value="Opening">
-              <Setter Property="Content" Value="&#xE712;"/>
-              <Setter Property="IsEnabled" Value="False"/>
-              <Setter Property="ToolTip" Value="Opening phone audio…"/>
-             </DataTrigger>
-             <DataTrigger Binding="{Binding Receiver}" Value="Open">
-              <Setter Property="Content" Value="&#xE71A;"/>
-              <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
-              <Setter Property="Background" Value="{DynamicResource Line}"/>
-              <Setter Property="ToolTip" Value="Stop phone audio"/>
-             </DataTrigger>
-            </Style.Triggers>
-           </Style>
-          </Button.Style>
-         </Button>
-         <Button Click="Toggle" HorizontalContentAlignment="Stretch" Padding="9,3,12,3">
+         <Grid>
+         <Button x:Name="ConnectionButton" Click="Toggle" AutomationProperties.Name="{Binding Name}">
           <Button.ToolTip><TextBlock><Run Text="{Binding Action, Mode=OneWay}"/> <Run Text="{Binding Name, Mode=OneWay}"/></TextBlock></Button.ToolTip>
-          <DockPanel>
-           <TextBlock DockPanel.Dock="Left" FontFamily="Segoe MDL2 Assets" FontSize="19" VerticalAlignment="Center" Margin="1,0,11,0" Text="{Binding Icon}"/>
-           <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="6,0,0,0">
+         </Button>
+          <DockPanel Margin="9,3,12,3">
+           <TextBlock IsHitTestVisible="False" DockPanel.Dock="Left" FontFamily="Segoe MDL2 Assets" FontSize="19" VerticalAlignment="Center" Margin="1,0,11,0" Text="{Binding Icon}"/>
+           <StackPanel IsHitTestVisible="False" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="6,0,0,0">
             <TextBlock FontSize="12" HorizontalAlignment="Right">
              <TextBlock.Style><Style TargetType="TextBlock">
               <Setter Property="Text" Value="{Binding State}"/>
               <Setter Property="Foreground" Value="{DynamicResource Sub}"/>
               <Style.Triggers>
                <DataTrigger Binding="{Binding Connected}" Value="True"><Setter Property="Foreground" Value="{DynamicResource Accent}"/></DataTrigger>
-               <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=Button}}" Value="True">
+               <DataTrigger Binding="{Binding IsMouseOver, ElementName=ConnectionButton}" Value="True">
                 <Setter Property="Text" Value="{Binding Action}"/><Setter Property="Foreground" Value="{DynamicResource Accent}"/>
                </DataTrigger>
               </Style.Triggers>
@@ -213,9 +192,38 @@
              </Style.Triggers></Style></TextBlock.Style>
             </TextBlock>
            </StackPanel>
-           <TextBlock FontSize="14" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+           <Grid HorizontalAlignment="Left">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <TextBlock IsHitTestVisible="False" FontSize="14" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+            <Button Grid.Column="1" Click="SpeakerClick" Width="34" Height="30" Padding="3" Margin="5,0,0,0"
+                    AutomationProperties.Name="{Binding ToolTip, RelativeSource={RelativeSource Self}}">
+             <Button.Style>
+              <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+               <Setter Property="Foreground" Value="{DynamicResource Sub}"/>
+               <Setter Property="ToolTip" Value="Play phone audio on this PC"/>
+               <Style.Triggers>
+                <DataTrigger Binding="{Binding Receiver}" Value="Unavailable"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                <DataTrigger Binding="{Binding Receiver}" Value="Opening">
+                 <Setter Property="ToolTip" Value="Opening phone audio…"/>
+                 <Setter Property="IsEnabled" Value="False"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Receiver}" Value="Open">
+                 <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+                 <Setter Property="Background" Value="#233AABFF"/>
+                 <Setter Property="ToolTip" Value="Stop phone audio"/>
+                </DataTrigger>
+               </Style.Triggers>
+              </Style>
+             </Button.Style>
+             <Viewbox Width="25" Height="18">
+              <Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                    StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                    Data="M2,2 H7 Q8,2 8,3 V16 Q8,17 7,17 H2 Q1,17 1,16 V3 Q1,2 2,2 Z M4,14.5 H5 M11,9 H17 M14,6 L17,9 14,12 M16,3 H26 V14 H16 M21,14 V17 M18,17 H24"/>
+             </Viewbox>
+            </Button>
+           </Grid>
           </DockPanel>
-         </Button>
+         </Grid>
         </DockPanel>
        </DataTemplate>
       </ItemsControl.ItemTemplate>

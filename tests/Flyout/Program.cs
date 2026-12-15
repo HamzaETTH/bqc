@@ -16,6 +16,12 @@ Check(PhoneAudio.Address(source) == first.Address, "receiver matches remote addr
 Check(PhoneAudio.Address("Buds") == null && PhoneAudio.Address("Bluetooth#Bluetooth00:11:22:33:44:55") == null,
     "receiver does not guess from names or adapter IDs");
 var autoPlayback = new AutoPlayback();
+var ticks = 0;
+Task Advance() { ticks++; return Task.CompletedTask; }
+Check(await PhoneAudio.WaitForOpen(() => true, Advance) && ticks == 0, "no wait when Windows already opened");
+Check(await PhoneAudio.WaitForOpen(() => ticks == 6, Advance) && ticks == 6, "keep receiver through delayed Opened state");
+ticks = 0;
+Check(!await PhoneAudio.WaitForOpen(() => false, Advance) && ticks == 80, "stop waiting on a failed negotiation");
 var phone = first with { Connected = true, Headset = false };
 var selected = new[] { first.Address };
 Check(autoPlayback.Arrivals([], [phone]).Length == 0, "automatic playback opt-in");

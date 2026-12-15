@@ -52,11 +52,21 @@ public partial class Flyout
                 if (opening.Contains(address)) continue;
                 try { if (session.State != AudioPlaybackConnectionState.Closed) continue; }
                 catch (COMException) { } // The remote device was removed.
-                ReleaseReceiver(address);
-                UpdateRow(address);
-                if (IsVisible) Status.Text = "Phone audio closed";
+                ConfirmClosed(address, session);
             }
         });
+    }
+
+    private async void ConfirmClosed(string address, AudioPlaybackConnection session)
+    {
+        // A source can briefly report Closed while the media transport changes.
+        await Task.Delay(1200);
+        if (quitting || !receivers.TryGetValue(address, out var current) || !ReferenceEquals(current, session)) return;
+        try { if (session.State != AudioPlaybackConnectionState.Closed) return; }
+        catch (COMException) { }
+        ReleaseReceiver(address);
+        UpdateRow(address);
+        if (IsVisible) Status.Text = "Phone audio closed";
     }
 
     private void ReleaseReceiver(string address)
@@ -83,18 +93,12 @@ public partial class Flyout
             if (quitting || (automatic && !options.AutoReceive.Contains(address))) return;
             if (!sources.TryGetValue(address, out var id))
                 throw new InvalidOperationException("Phone audio unavailable. Check pairing and Bluetooth media audio on the phone.");
-            var session = AudioPlaybackConnection.TryCreateFromId(id)
+            var session = await Task.Run(() => AudioPlaybackConnection.TryCreateFromId(id))
                 ?? throw new InvalidOperationException("Windows could not create the phone audio receiver.");
+            if (quitting) { session.Dispose(); return; }
             receivers.Add(address, session);
             session.StateChanged += ReceiverChanged;
-            await session.StartAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(10));
-            if (quitting) return;
-            var result = await session.OpenAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(20));
-            if (quitting) return;
-            if (result.Status != AudioPlaybackConnectionOpenResultStatus.Success)
-                throw new InvalidOperationException($"Phone audio failed ({result.Status}). Check media audio on your phone.");
-            if (session.State != AudioPlaybackConnectionState.Opened)
-                throw new InvalidOperationException("The phone closed the audio connection.");
+            await Task.Run(() => OpenTransport(session));
         }
         catch
         {
@@ -106,6 +110,20 @@ public partial class Flyout
             opening.Remove(address);
             UpdateRow(address);
         }
+    }
+
+    private static async Task OpenTransport(AudioPlaybackConnection session)
+    {
+        await session.StartAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(10));
+        var result = await session.OpenAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(20));
+        if (result.Status != AudioPlaybackConnectionOpenResultStatus.Success)
+            throw new InvalidOperationException($"Phone audio failed ({result.Status}). Check media audio on your phone.");
+
+        // Success and the Opened notification are asynchronous. Keep the receiver
+        // alive during negotiation, returning immediately when already open.
+        if (!await PhoneAudio.WaitForOpen(() => session.State == AudioPlaybackConnectionState.Opened,
+                () => Task.Delay(100)))
+            throw new InvalidOperationException("Windows did not confirm phone audio. Check the phone’s media output and try again.");
     }
 
     private async Task ToggleReceiver(string address, bool fromTray)

@@ -21,11 +21,11 @@ Click the gear or right-click the blue tray glyph and choose **Settings**. Click
 
 ## Phone audio
 
-Click the **speaker** beside a compatible phone to hear its media through the PC. Start media on the phone and select this PC as its Bluetooth media output if needed. The blue **Stop** square closes BQC’s audio receiver. Clicking the device name still controls the whole Bluetooth connection. An open receiver means Windows is ready for audio, even when the phone is silent.
+Click the **phone → PC** icon immediately after the phone’s name. Gray means routing is available. Blue means Windows is ready to receive audio, even if the phone is silent. If your video pauses during the switch, press Play on the phone and check that this PC is selected as its Bluetooth media output. Click the blue icon again to stop routing. Clicking the device name controls the whole Bluetooth connection.
 
 - In the phone's **…** menu, check **Play audio on this PC when connected** for automatic playback. This also applies at BQC startup or when you enable it with the phone already connected. A manual stop lasts until the next Bluetooth connection. Unchecking the option disables future automatic starts. Use Stop to close an existing session.
 - Under **Settings → Middle-click the tray icon**, choose **Toggle phone audio • [phone name]** and save. The plain device toggle still controls Bluetooth itself.
-- The speaker is available for paired devices that Windows exposes as audio sources. BQC uses Windows AudioPlaybackConnection directly. No separate receiver app is needed. If another receiver already has the stream, close that audio session first. Closing BQC releases its sessions. The phone option uses Bluetooth connection events and adds no background timer.
+- The route icon appears for paired devices that Windows exposes as audio sources. BQC uses Windows AudioPlaybackConnection directly. No separate receiver app is needed. If another receiver already has the stream, close that audio session first. Closing BQC releases its sessions. The phone option uses Bluetooth connection events and adds no background timer.
 
 ## Connections
 
