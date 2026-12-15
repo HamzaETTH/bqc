@@ -12,6 +12,7 @@ internal record AppOptions
     public int Modifiers { get; init; } = 3;
     public int KeyCode { get; init; } = 66;
     public List<string> Order { get; init; } = [];
+    public List<string> AutoReceive { get; init; } = [];
 }
 
 public partial class Flyout
@@ -43,12 +44,17 @@ public partial class Flyout
     private void ProfileUp(object sender, RoutedEventArgs e) => Move(Profiles, -1);
     private void ProfileDown(object sender, RoutedEventArgs e) => Move(Profiles, 1);
 
-    private async void LoadSettings()
+    private void LoadSettings()
     {
         PopulateSettings(devices);
+        RefreshMiddle();
+    }
+
+    private async void RefreshMiddle()
+    {
         try
         {
-            var found = await Task.Run(Bluetooth.Read);
+            var found = await ReadRows();
             if (SettingsPanel.IsVisible) PopulateMiddle(found, (MiddleClick.SelectedItem as Target)?.Id ?? options.Middle);
         }
         catch (Exception e) { Status.Text = e.Message; }
@@ -57,8 +63,11 @@ public partial class Flyout
     private void PopulateMiddle(List<Device> found, string selected)
     {
         List<Target> choices = [new("", "Do nothing"), new("show", "Open or hide the flyout"), new("settings", "Open settings")];
+        choices.AddRange(found.Where(d => d.Receiver != ReceiverState.Unavailable)
+            .Select(d => new Target(AudioAction + d.Address, "Toggle phone audio • " + d.Name)));
         choices.AddRange(found.Select(d => new Target(d.Address, "Toggle " + d.Name)));
-        if (!choices.Any(t => t.Id == selected)) choices.Add(new(selected, "Toggle " + selected + " (offline)"));
+        if (!choices.Any(t => t.Id == selected)) choices.Add(new(selected, selected.StartsWith(AudioAction)
+            ? "Toggle phone audio (offline)" : "Toggle " + selected + " (offline)"));
         MiddleClick.ItemsSource = choices;
         MiddleClick.SelectedItem = choices.First(t => t.Id == selected);
     }

@@ -12,6 +12,8 @@ public record Device(string Address, string Name, bool Connected, bool Blocked, 
     public string Action => Blocked ? "Unblock" : Connected ? "Disconnect" : "Connect";
     public string Icon => Headset ? "\uE7F6" : "\uE702";
     public string Level => Connected && Battery != null ? Battery + "%" : "";
+    [System.Text.Json.Serialization.JsonIgnore]
+    public ReceiverState Receiver { get; init; }
 }
 
 public static class Bluetooth

@@ -36,8 +36,8 @@ public partial class Flyout
     private void OpenSettings()
     {
         Page(SettingsTab);
+        PopulateSettings(devices);
         Reveal();
-        LoadSettings();
     }
 
     private async void MiddleAction()
@@ -45,6 +45,11 @@ public partial class Flyout
         var action = options.Middle;
         if (action == "show") { ToggleWindow(); return; }
         if (action == "settings") { OpenSettings(); return; }
+        if (action.StartsWith(AudioAction, StringComparison.Ordinal))
+        {
+            await ToggleReceiver(action[AudioAction.Length..], true);
+            return;
+        }
         if (string.IsNullOrEmpty(action) || busy) return;
         busy = true;
         try
@@ -72,11 +77,20 @@ public partial class Flyout
     {
         batteryTimer.Tick -= BatteryTick;
         batteryTimer.Stop();
-        StopWatching();
         SetIcon(null);
-        if (options.Threshold <= 0 && !options.BatteryIcon) return;
-        batteryTimer.Tick += BatteryTick;
-        batteryTimer.Start();
+        if (options.Threshold > 0 || options.BatteryIcon)
+        {
+            batteryTimer.Tick += BatteryTick;
+            batteryTimer.Start();
+            Dispatcher.InvokeAsync(CheckBattery);
+        }
+        ConfigureWatcher();
+    }
+
+    private void ConfigureWatcher()
+    {
+        StopWatching();
+        if (!batteryTimer.IsEnabled && options.AutoReceive.Count == 0) return;
         try
         {
             watcher = DeviceInformation.CreateWatcher(BluetoothDevice.GetDeviceSelectorFromPairingState(true),
@@ -86,8 +100,12 @@ public partial class Flyout
             watcher.Removed += WatchUpdated;
             watcher.Start();
         }
-        catch (Exception) { StopWatching(); } // Minute timer also works on adapters without a watcher.
-        Dispatcher.InvokeAsync(CheckBattery);
+        catch (Exception e)
+        {
+            StopWatching();
+            if (options.AutoReceive.Count > 0) Notify("Automatic phone audio unavailable", e.Message);
+        }
+        if (options.AutoReceive.Count > 0) Dispatcher.InvokeAsync(CheckAutoPlayback);
     }
 
     private void StopWatching()
@@ -103,13 +121,19 @@ public partial class Flyout
 
     private void WatchAdded(DeviceWatcher source, DeviceInformation info)
     {
-        if (source.Status == DeviceWatcherStatus.EnumerationCompleted) Dispatcher.InvokeAsync(CheckBattery);
+        if (source.Status == DeviceWatcherStatus.EnumerationCompleted) Dispatcher.InvokeAsync(OnConnectionEvent);
     }
 
     private void WatchUpdated(DeviceWatcher source, DeviceInformationUpdate change)
     {
         if (change.Properties.Count == 0 || change.Properties.ContainsKey("System.Devices.Aep.IsConnected"))
-            Dispatcher.InvokeAsync(CheckBattery);
+            Dispatcher.InvokeAsync(OnConnectionEvent);
+    }
+
+    private void OnConnectionEvent()
+    {
+        CheckBattery();
+        CheckAutoPlayback();
     }
 
     private void BatteryTick(object? sender, EventArgs e) => CheckBattery();

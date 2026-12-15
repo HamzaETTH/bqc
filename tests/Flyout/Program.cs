@@ -11,6 +11,23 @@ void Check(bool ok, string name)
 
 var first = new Device("AABBCCDDEEFF", "Buds", false, false, true, Guid.Empty, null, true);
 var second = first with { Address = "112233445566" };
+var source = @"\\?\BTHENUM#{0000110a-0000-1000-8000-00805f9b34fb}#8&12345678&4&aabbccddeeff_C00000000#{6994ad04-93ef-11d0-a3cc-00a0c9223196}\SNK";
+Check(PhoneAudio.Address(source) == first.Address, "receiver matches remote address case-insensitively");
+Check(PhoneAudio.Address("Buds") == null && PhoneAudio.Address("Bluetooth#Bluetooth00:11:22:33:44:55") == null,
+    "receiver does not guess from names or adapter IDs");
+var autoPlayback = new AutoPlayback();
+var phone = first with { Connected = true, Headset = false };
+var selected = new[] { first.Address };
+Check(autoPlayback.Arrivals([], [phone]).Length == 0, "automatic playback opt-in");
+Check(autoPlayback.Arrivals(selected, [first, second with { Connected = true }]).Length == 0, "skip offline and unselected sources");
+Check(autoPlayback.Arrivals(selected, [phone with { Blocked = true }]).Length == 0, "skip blocked sources");
+Check(autoPlayback.Arrivals(selected, [phone, phone]).SequenceEqual(selected), "start once for an already connected phone");
+autoPlayback.Suppress(first.Address);
+Check(autoPlayback.Arrivals(selected, [phone]).Length == 0, "manual stop survives repeated notifications");
+autoPlayback.Arrivals(selected, [first]);
+Check(autoPlayback.Arrivals(selected, [phone]).SequenceEqual(selected), "reconnect rearms playback");
+autoPlayback.Forget(first.Address);
+Check(autoPlayback.Arrivals(selected, [phone]).SequenceEqual(selected), "explicitly re-enable playback");
 Check(Bluetooth.Resolve([first], "buds") == first, "case insensitive name");
 Check(Bluetooth.Resolve([first, second], "aa-bb-cc-dd-ee-ff") == first, "exact address");
 Check(Bluetooth.Resolve([first, second], "11:22:33:44:55:66") == second, "colon address");
@@ -151,6 +168,9 @@ if (args.Contains("--live"))
     foreach (var ep in live.Where(e => !e.Input && e.Active))
         Check(Audio.ReadVolume(ep.Id) is >= 0 and <= 1, "read playback volume " + ep.Name);
     var devices = await Bluetooth.Read();
+    var sources = await PhoneAudio.Discover();
+    foreach (var device in devices.Where(d => sources.ContainsKey(d.Address)))
+        Check(PhoneAudio.Address(sources[device.Address]) == device.Address, "phone audio interface " + device.Name);
     Check(devices.Count == devices.DistinctBy(d => d.Address).Count(), "unique device addresses");
     foreach (var flow in new[] { true, false })
         foreach (var role in Enumerable.Range(0, 3))

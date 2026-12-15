@@ -78,7 +78,7 @@ internal static class Program
                 check.Start();
             }
             else window.Start();
-            if (args.Length == 0) window.Reveal();
+            if (args.Length == 0) app.Dispatcher.InvokeAsync(window.Reveal);
             app.Run();
             wait.Unregister(null);
             return 0;

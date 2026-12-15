@@ -19,6 +19,14 @@ Click the gear or right-click the blue tray glyph and choose **Settings**. Click
 - **Manual override** pauses rules separately for playback and recording for 5, 15, 30, 60 or 120 minutes. If you pick speakers in EarTrumpet, your microphone rule can still run. Choose **Resume** to end the pause early. Disconnecting the chosen device also ends the pause. Windows does not identify the reason for default changes. BQC infers a manual choice from an unexpected multimedia default while the active device list is unchanged. A change from another app can also count.
 - **Volume memory** samples active playback levels every two seconds and stores changes by endpoint ID in `%LOCALAPPDATA%\BQC\volumes.json`. It restores the last observed level when a device reconnects. It learns current levels at startup, leaves mute alone and never changes microphone gain. Very brief disconnects between checks can be missed.
 
+## Phone audio
+
+Click the **speaker** beside a compatible phone to hear its media through the PC. Start media on the phone and select this PC as its Bluetooth media output if needed. The blue **Stop** square closes BQC’s audio receiver. Clicking the device name still controls the whole Bluetooth connection. An open receiver means Windows is ready for audio, even when the phone is silent.
+
+- In the phone's **…** menu, check **Play audio on this PC when connected** for automatic playback. This also applies at BQC startup or when you enable it with the phone already connected. A manual stop lasts until the next Bluetooth connection. Unchecking the option disables future automatic starts. Use Stop to close an existing session.
+- Under **Settings → Middle-click the tray icon**, choose **Toggle phone audio • [phone name]** and save. The plain device toggle still controls Bluetooth itself.
+- The speaker is available for paired devices that Windows exposes as audio sources. BQC uses Windows AudioPlaybackConnection directly. No separate receiver app is needed. If another receiver already has the stream, close that audio session first. Closing BQC releases its sessions. The phone option uses Bluetooth connection events and adds no background timer.
+
 ## Connections
 
 Click a device to connect or disconnect. Use **…** to block automatic connections. **Blocking disables the whole selected device in Windows**, including manual use and other profiles, until unblocked. The change survives app exit and restart. Administrator approval is required. It does not remove pairing or disable the radio.

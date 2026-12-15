@@ -106,8 +106,15 @@
     <Button DockPanel.Dock="Right" Style="{StaticResource Glyph}" Click="Dismiss" Content="&#xE711;" ToolTip="Hide"/>
     <Button DockPanel.Dock="Right" Style="{StaticResource Glyph}" x:Name="Pin" Click="PinClick" Content="&#xE718;" ToolTip="Keep on top"/>
     <Button DockPanel.Dock="Right" Style="{StaticResource Glyph}" x:Name="SettingsTab" Click="Navigate" Content="&#xE713;" ToolTip="Settings" AutomationProperties.Name="Settings"/>
-    <Button DockPanel.Dock="Right" Style="{StaticResource Glyph}" Click="Reload" Content="&#xE72C;" ToolTip="Refresh devices"/>
-    <TextBlock Margin="10,0" VerticalAlignment="Center" Text="Bluetooth Quick Connect" FontWeight="SemiBold"/>
+    <Button DockPanel.Dock="Right" Style="{StaticResource Glyph}" Click="Reload" ToolTip="Refresh devices" AutomationProperties.Name="Refresh devices">
+     <TextBlock Text="&#xE72C;" RenderTransformOrigin="0.5,0.5">
+      <TextBlock.RenderTransform><RotateTransform x:Name="RefreshRotation"/></TextBlock.RenderTransform>
+     </TextBlock>
+    </Button>
+    <Viewbox DockPanel.Dock="Left" Width="17" Height="18" Margin="5,0,5,0" VerticalAlignment="Center">
+     <Path Data="M6,7 L25,22 16,29 16,3 25,10 6,25" Stroke="#6EC4FF" StrokeThickness="3.6" StrokeLineJoin="Round"/>
+    </Viewbox>
+    <TextBlock VerticalAlignment="Center" Text="Bluetooth Quick Connect" FontWeight="SemiBold"/>
    </DockPanel>
    <DockPanel DockPanel.Dock="Top" x:Name="PausePanel" Margin="8,2" Visibility="Collapsed">
     <Button DockPanel.Dock="Right" Click="ResumeClick" Content="Resume" Foreground="{DynamicResource Accent}"/>
@@ -160,6 +167,29 @@
        <DataTemplate>
         <DockPanel Height="44" Margin="0,1">
          <Button DockPanel.Dock="Right" Style="{StaticResource Glyph}" Width="38" Margin="8,0,0,0" Content="&#xE712;" Click="More" ToolTip="Device options"/>
+         <Button DockPanel.Dock="Right" Click="SpeakerClick" Width="32" Height="32" Padding="4" FontSize="16"
+                 AutomationProperties.Name="{Binding ToolTip, RelativeSource={RelativeSource Self}}">
+          <Button.Style>
+           <Style TargetType="Button" BasedOn="{StaticResource Glyph}">
+            <Setter Property="Content" Value="&#xE767;"/>
+            <Setter Property="ToolTip" Value="Play phone audio on this PC"/>
+            <Style.Triggers>
+             <DataTrigger Binding="{Binding Receiver}" Value="Unavailable"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+             <DataTrigger Binding="{Binding Receiver}" Value="Opening">
+              <Setter Property="Content" Value="&#xE712;"/>
+              <Setter Property="IsEnabled" Value="False"/>
+              <Setter Property="ToolTip" Value="Opening phone audio…"/>
+             </DataTrigger>
+             <DataTrigger Binding="{Binding Receiver}" Value="Open">
+              <Setter Property="Content" Value="&#xE71A;"/>
+              <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+              <Setter Property="Background" Value="{DynamicResource Line}"/>
+              <Setter Property="ToolTip" Value="Stop phone audio"/>
+             </DataTrigger>
+            </Style.Triggers>
+           </Style>
+          </Button.Style>
+         </Button>
          <Button Click="Toggle" HorizontalContentAlignment="Stretch" Padding="9,3,12,3">
           <Button.ToolTip><TextBlock><Run Text="{Binding Action, Mode=OneWay}"/> <Run Text="{Binding Name, Mode=OneWay}"/></TextBlock></Button.ToolTip>
           <DockPanel>

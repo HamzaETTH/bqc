@@ -1,6 +1,7 @@
 using System.Windows.Automation;
 using System.Windows.Input;
 using System.Windows.Media.Imaging;
+using System.Windows.Media.Animation;
 using Windows.Devices.Radios;
 
 namespace Bqc;
@@ -9,7 +10,7 @@ public partial class Flyout : Window
 {
     readonly Automation automation;
     readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(2) };
-    bool scanning, busy, quitting, menuOpen;
+    bool scanning, refreshRequested, busy, quitting, menuOpen;
     Radio? radio;
     double deviceHeight, deviceWidth;
     bool autoHeight;
@@ -96,7 +97,9 @@ public partial class Flyout : Window
         Show();
         Activate();
         timer.IsEnabled = Devices.Visibility == Visibility.Visible;
-        Refresh();
+        if (timer.IsEnabled) Refresh(true);
+        else if (SettingsPanel.IsVisible) RefreshMiddle();
+        else LoadAudio();
     }
 
     private bool Persist(Rules? replacement = null)
@@ -127,6 +130,7 @@ public partial class Flyout : Window
         timer.Stop();
         batteryTimer.Stop();
         StopWatching();
+        CloseReceivers();
         Persist();
         try { await automation.Stop(); }
         catch (Exception e) { MessageBox.Show(e.Message, "Could not restore audio defaults"); }
@@ -148,7 +152,7 @@ public partial class Flyout : Window
         timer.IsEnabled = sender == DevicesTab && IsVisible;
         if (sender == SettingsTab) LoadSettings();
         else if (sender != DevicesTab) LoadAudio();
-        else Refresh();
+        else Refresh(true);
     }
 
     void Page(Button tab)
@@ -200,18 +204,29 @@ public partial class Flyout : Window
 
     void Reload(object sender, RoutedEventArgs e)
     {
-        if (Devices.Visibility == Visibility.Visible) Refresh();
-        else if (SettingsPanel.Visibility == Visibility.Visible) LoadSettings();
+        if (Devices.Visibility == Visibility.Visible) Refresh(true);
+        else if (SettingsPanel.Visibility == Visibility.Visible) RefreshMiddle();
         else LoadAudio();
     }
 
-    async void Refresh()
+    async void Refresh(bool immediate = false)
     {
-        if (busy || scanning || !IsVisible || Devices.Visibility != Visibility.Visible) return;
+        if (quitting || !IsVisible || Devices.Visibility != Visibility.Visible) return;
+        if (busy || scanning)
+        {
+            refreshRequested |= immediate;
+            return;
+        }
+        immediate |= refreshRequested;
+        refreshRequested = false;
         scanning = true;
         try
         {
-            var found = await Task.Run(Bluetooth.Read);
+            if (immediate)
+                RefreshRotation.BeginAnimation(RotateTransform.AngleProperty,
+                    new DoubleAnimation(0, 360, TimeSpan.FromMilliseconds(800)) { RepeatBehavior = RepeatBehavior.Forever });
+            var found = await ReadRows();
+            if (refreshRequested || !IsVisible || !Devices.IsVisible) return;
             UpdateBattery(found);
             found = DeviceOrder.Sort(found, options.Order);
             if (dragging) return;
@@ -228,7 +243,12 @@ public partial class Flyout : Window
             DisplayRadio(radio?.State);
         }
         catch (Exception e) { Status.Text = e.Message; }
-        finally { scanning = false; }
+        finally
+        {
+            if (immediate) RefreshRotation.BeginAnimation(RotateTransform.AngleProperty, null);
+            scanning = false;
+            if (refreshRequested) Refresh(true);
+        }
     }
 
     internal void DisplayRadio(RadioState? state)
@@ -269,6 +289,7 @@ public partial class Flyout : Window
         var button = (Button)sender;
         var device = (Device)button.DataContext;
         var menu = new ContextMenu { PlacementTarget = button };
+        AddReceiverMenu(menu, device);
         var block = new MenuItem { Header = device.Blocked ? "Unblock device" : "Block automatic connections…",
             IsEnabled = device.CanBlock };
         block.Click += (_, _) => Operate(device, true);
@@ -353,9 +374,10 @@ public partial class Flyout : Window
     void Fill(ComboBox priority, ComboBox apps, IEnumerable<Endpoint> endpoints)
     {
         var selected = (apps.SelectedItem as Target)?.Id;
+        var priorityId = (priority.SelectedItem as Endpoint)?.Id;
         var choices = endpoints.OrderByDescending(d => d.Active).ThenBy(d => d.Name).ToArray();
         priority.ItemsSource = choices;
-        priority.SelectedIndex = 0;
+        priority.SelectedItem = choices.FirstOrDefault(d => d.Id == priorityId) ?? choices.FirstOrDefault();
         apps.ItemsSource = choices.Select(d => new Target(d.Id, d.ToString())).Prepend(automatic).ToList();
         apps.SelectedItem = apps.Items.Cast<Target>().FirstOrDefault(t => t.Id == selected) ?? automatic;
     }
@@ -432,7 +454,7 @@ public partial class Flyout : Window
 
     internal void RenderPreview(string directory)
     {
-        Rows.ItemsSource = devices = Task.Run(Bluetooth.Read).GetAwaiter().GetResult();
+        Rows.ItemsSource = devices = Task.Run(ReadRows).GetAwaiter().GetResult();
         PopulateSettings(devices);
         var radios = Task.Run(async () => await Radio.GetRadiosAsync()).GetAwaiter().GetResult();
         DisplayRadio(radios.FirstOrDefault(r => r.Kind == RadioKind.Bluetooth)?.State);
