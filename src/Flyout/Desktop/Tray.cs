@@ -151,9 +151,14 @@ public partial class Flyout
 
     internal static Drawing.Icon MakeIcon(int? level)
     {
-        using var image = new Drawing.Bitmap(32, 32);
+        // Match the shell's small-icon metrics to avoid resampling the HICON mask.
+        var size = Forms.SystemInformation.SmallIconSize;
+        using var image = new Drawing.Bitmap(size.Width, size.Height, Drawing.Imaging.PixelFormat.Format32bppPArgb);
         using (var g = Drawing.Graphics.FromImage(image))
         {
+            g.Clear(Drawing.Color.FromArgb(0, 0, 0, 0));
+            g.ScaleTransform(size.Width / 32f, size.Height / 32f);
+            g.PixelOffsetMode = Drawing.Drawing2D.PixelOffsetMode.Half;
             g.SmoothingMode = Drawing.Drawing2D.SmoothingMode.AntiAlias;
             var blue = Drawing.Color.FromArgb(110, 196, 255);
             if (level is int percent)
@@ -166,8 +171,8 @@ public partial class Flyout
             }
             else
             {
-                using var pen = new Drawing.Pen(blue, 3.2f) { LineJoin = Drawing.Drawing2D.LineJoin.Round };
-                g.DrawLines(pen, new Drawing.PointF[] { new(7, 8), new(24, 22), new(16, 29), new(16, 3), new(24, 10), new(7, 24) });
+                using var pen = new Drawing.Pen(blue, 3.6f) { LineJoin = Drawing.Drawing2D.LineJoin.Round };
+                g.DrawLines(pen, new Drawing.PointF[] { new(6, 7), new(25, 22), new(16, 29), new(16, 3), new(25, 10), new(6, 25) });
             }
         }
         var handle = image.GetHicon();
