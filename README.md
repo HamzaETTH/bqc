@@ -42,7 +42,7 @@ If a device is unavailable, BQC Plus skips it. If no rule applies, it restores y
 
 ## Play phone audio on the PC
 
-Click the phone-to-PC icon beside a supported phone. Blue means the PC is ready to receive sound. Select the PC as the phone’s media output and press Play if needed. The device menu can start playback automatically on reconnect.
+On a supported phone’s row, click the **phone-to-PC icon** just left of the connection status. Blue means the PC is ready to receive sound. Select the PC as the phone’s media output and press Play if needed. The device menu can start playback automatically on reconnect.
 
 ## Make the tray work for you
 

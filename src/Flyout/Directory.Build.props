@@ -2,7 +2,7 @@
   <PropertyGroup>
     <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <WindowsSdkPackageVersion>10.0.19041.87</WindowsSdkPackageVersion>
-    <Version>1.0.1</Version>
+    <Version>1.0.2</Version>
     <Product>BQC Plus</Product>
     <Copyright>Copyright © 2026 HamzaETTH and BQC contributors</Copyright>
     <Nullable>enable</Nullable>

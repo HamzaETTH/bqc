@@ -29,7 +29,7 @@ Click the gear or right-click the blue and mint tray icon and choose **Settings*
 
 ## Phone audio
 
-Click the **phone → PC** icon immediately after the phone’s name. Gray means routing is available. Blue means Windows is ready to receive audio, even if the phone is silent. If your video pauses during the switch, press Play on the phone and check that this PC is selected as its Bluetooth media output. Click the blue icon again to stop routing. Clicking the device name controls the whole Bluetooth connection.
+Click the **phone → PC** icon just to the left of the phone’s connection status. Gray means routing is available. Blue means Windows is ready to receive audio, even if the phone is silent. If your video pauses during the switch, press Play on the phone and check that this PC is selected as its Bluetooth media output. Click the blue icon again to stop routing. Clicking the device name controls the whole Bluetooth connection.
 
 - In the phone's **…** menu, check **Play audio on this PC when connected** for automatic playback. This also applies at BQC startup or when you enable it with the phone already connected. A manual stop lasts until the next Bluetooth connection. Unchecking the option disables future automatic starts. Use Stop to close an existing session.
 - Under **Settings → Middle-click the tray icon**, choose **Toggle phone audio • [phone name]** and save. The plain device toggle still controls Bluetooth itself.

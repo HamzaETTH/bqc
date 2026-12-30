@@ -211,7 +211,8 @@
          </Button>
           <DockPanel Margin="9,3,12,3">
            <TextBlock IsHitTestVisible="False" DockPanel.Dock="Left" FontFamily="Segoe MDL2 Assets" FontSize="19" VerticalAlignment="Center" Margin="1,0,11,0" Text="{Binding Icon}"/>
-           <StackPanel IsHitTestVisible="False" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="6,0,0,0">
+           <!-- Reserve the same space for state and hover action so phone audio stays aligned. -->
+           <StackPanel IsHitTestVisible="False" DockPanel.Dock="Right" Width="84" VerticalAlignment="Center" Margin="8,0,0,0">
             <TextBlock FontSize="12" HorizontalAlignment="Right">
              <TextBlock.Style><Style TargetType="TextBlock">
               <Setter Property="Text" Value="{Binding State}"/>
@@ -230,7 +231,7 @@
              </Style.Triggers></Style></TextBlock.Style>
             </TextBlock>
            </StackPanel>
-           <Grid HorizontalAlignment="Left">
+           <Grid>
             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
             <TextBlock IsHitTestVisible="False" FontSize="14" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
             <Button Grid.Column="1" Click="SpeakerClick" Width="34" Height="30" Padding="3" Margin="5,0,0,0"
