@@ -10,6 +10,7 @@ public partial class Flyout : Window
 {
     readonly Automation automation;
     readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(2) };
+    AnimationClock? refreshClock;
     bool scanning, refreshRequested, busy, quitting, menuOpen;
     Radio? radio;
     double deviceHeight, deviceWidth;
@@ -119,6 +120,7 @@ public partial class Flyout : Window
     {
         if (!IsVisible) return;
         timer.Stop();
+        StopRefreshAnimation();
         Persist();
         Hide();
     }
@@ -128,6 +130,7 @@ public partial class Flyout : Window
         if (quitting) return;
         quitting = true;
         timer.Stop();
+        StopRefreshAnimation();
         batteryTimer.Stop();
         StopWatching();
         CloseReceivers();
@@ -209,6 +212,15 @@ public partial class Flyout : Window
         else LoadAudio();
     }
 
+    void StopRefreshAnimation()
+    {
+        if (refreshClock == null) return;
+        // Detaching a repeating animation alone can leave WPF ticking until GC.
+        refreshClock.Controller!.Remove();
+        RefreshRotation.ApplyAnimationClock(RotateTransform.AngleProperty, null);
+        refreshClock = null;
+    }
+
     async void Refresh(bool immediate = false)
     {
         if (quitting || !IsVisible || Devices.Visibility != Visibility.Visible) return;
@@ -223,8 +235,12 @@ public partial class Flyout : Window
         try
         {
             if (immediate)
-                RefreshRotation.BeginAnimation(RotateTransform.AngleProperty,
-                    new DoubleAnimation(0, 360, TimeSpan.FromMilliseconds(800)) { RepeatBehavior = RepeatBehavior.Forever });
+            {
+                var rotation = new DoubleAnimation(0, 360, TimeSpan.FromMilliseconds(800))
+                    { RepeatBehavior = RepeatBehavior.Forever };
+                refreshClock = rotation.CreateClock();
+                RefreshRotation.ApplyAnimationClock(RotateTransform.AngleProperty, refreshClock);
+            }
             var found = await ReadRows();
             if (refreshRequested || !IsVisible || !Devices.IsVisible) return;
             UpdateBattery(found);
@@ -245,7 +261,7 @@ public partial class Flyout : Window
         catch (Exception e) { Status.Text = e.Message; }
         finally
         {
-            if (immediate) RefreshRotation.BeginAnimation(RotateTransform.AngleProperty, null);
+            StopRefreshAnimation();
             scanning = false;
             if (refreshRequested) Refresh(true);
         }

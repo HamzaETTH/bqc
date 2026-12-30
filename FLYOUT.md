@@ -61,6 +61,8 @@ Audio devices use kernel streaming reconnect/disconnect requests matched by cont
 
 Without active profiles there is no process tracking. Only enabled foreground profiles install a foreground hook. Running profiles check the configured executable names in your session during the two-second audio checks. Priority alone only checks audio. The executable dropdown lists visible apps only when opened. The Devices view refreshes every two seconds while visible. With no active rules, volume memory or battery features, there is no background polling.
 
+The tray app uses software rendering to reduce memory use. Opening Devices always requests a fresh scan. Finishing the scan or hiding the panel stops the spinner's animation clock. Hiding the panel leaves active phone sessions open.
+
 The app changes system-wide console, multimedia and communications defaults. Applications with explicit output settings may ignore changes. Without manual override, an active rule can immediately replace a manual default change.
 
 ## Build and test
@@ -73,7 +75,9 @@ dotnet run --project tests/Flyout -c Release
 dotnet run --project tests/Flyout -c Release -- --live
 ```
 
-The live checks enumerate hardware and defaults without changing them. `Bqc.Flyout.exe --preview <existing-folder>` renders the three views with local device names. Keep these images private. `--smoke-test` starts the tray briefly with automation off. For a combined build use the RAD Studio toolchain described in README.md plus the .NET SDK. The batch scripts publish the companion with the host.
+The live checks enumerate hardware and defaults without changing them. `Bqc.Flyout.exe --preview <existing-folder>` renders all four views with local device names. Keep these images private. `--smoke-test` starts the tray briefly with automation off. For a combined build use the RAD Studio toolchain described in README.md plus the .NET SDK. The batch scripts publish the companion with the host.
+
+To check idle behavior, use a test profile with optional automation off. Open Devices, hide it during a refresh and immediately reopen it. Confirm the new scan finishes and the spinner stops. Hide it again, let startup work settle and measure process CPU time and private bytes over 20 seconds. A hidden window should have no repeating render callbacks or device scans. Check that reopening still refreshes the list.
 
 ## Source and licensing
 

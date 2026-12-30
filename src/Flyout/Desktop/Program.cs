@@ -40,6 +40,8 @@ internal static class Program
     [STAThread]
     static int Main(string[] args)
     {
+        // The small flyout doesn't need a hardware render target resident in the tray.
+        RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         try
         {
