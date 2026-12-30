@@ -2,9 +2,15 @@
 
 **Bluetooth & audio controls for Windows**
 
-Connect headphones, play your phone through your PC, and choose which speakers and microphone Windows should use when you open a game or join a call.
+Manage paired devices and switch Windows audio from the system tray. Press **Ctrl+Alt+B** to open the flyout.
 
 [Download for Windows x64](https://github.com/HamzaETTH/bqc/releases/latest/download/BQC-Plus-win-x64.zip) · [User guide](FLYOUT.md) · [Release notes and source](https://github.com/HamzaETTH/bqc/releases)
+
+- **[Audio routing and app profiles](#how-audio-routing-works)** — Switch Windows to headphones and a USB mic when you focus Discord. Use your speakers while your music player runs in the background.
+- **[Device priority](FLYOUT.md#automatic-switching)** — Rank playback devices and microphones independently. If your headphones disconnect, Windows can fall back to your speakers.
+- **[Phone audio](FLYOUT.md#phone-audio)** — Play music or videos from your phone through your PC. Start receiving audio automatically when the phone reconnects.
+- **[Bluetooth controls](FLYOUT.md#connections)** — Connect or disconnect paired devices, toggle Bluetooth and open Windows pairing from the tray.
+- **[Volume and battery](#make-the-tray-work-for-you)** — Restore each device’s volume on reconnect, show its charge in the tray and get low-battery alerts.
 
 <img src="img/devices.png" width="424" alt="BQC Plus device list with headphone battery level, phone playback active and a shortcut to Windows pairing">
 
@@ -18,21 +24,27 @@ BQC Plus is an independent fork of [pozitronik’s Bluetooth Quick Connect](http
 
 Requires a Bluetooth adapter and 64-bit Windows 11 or Windows 10 version 2004 or newer. The list covers paired Classic Bluetooth devices. Pair new devices in Windows. BLE-only devices are outside this list.
 
-## What the fork adds
+## How audio routing works
 
-### Pick the right output and microphone
+BQC Plus changes the **Windows default playback device and microphone**. Apps set to use a specific device may ignore those changes. Switching is off until you turn on **Automatic switching** and click **Save rules**.
 
-Put your headphones above your speakers under **Priority**. When the headphones disconnect, BQC Plus can fall back to the speakers. Under **App profiles**, you can give Discord a USB microphone and use a different output for a music player. Drag to reorder, turn on **Automatic switching**, then **Save rules**.
+BQC Plus checks these rules in order, once for playback and once for recording. The example matches the screenshots below.
+
+| Order | Rule | What happens in this example |
+| --- | --- | --- |
+| 1 | **Foreground** app profile | While Discord has focus, Windows uses the studio headphones and USB mic. |
+| 2 | **Running** app profiles, in list order | Switch away from Discord while Music is running and playback moves to the desk speakers. Music leaves the mic choice to the next rule. |
+| 3 | **Priority** lists | With neither profile active, the first available device in each list wins. Headphones come before speakers, and the USB mic is first for recording. |
+
+If a device is unavailable, BQC Plus skips it. If no rule applies, it restores your previous default when available. [Set up your own rules](FLYOUT.md#automatic-switching).
 
 <img src="img/priority.png" width="410" alt="Audio priority with headphones ahead of speakers and a USB microphone"> <img src="img/profiles.png" width="410" alt="App profiles for Discord in the foreground and a music player while running">
 
-Rules switch the **Windows defaults**. An app already set to a specific device can keep using it. Switching is off until you enable it.
-
-### Play phone audio on the PC
+## Play phone audio on the PC
 
 Click the phone-to-PC icon beside a supported phone. Blue means the PC is ready to receive sound. Select the PC as the phone’s media output and press Play if needed. The device menu can start playback automatically on reconnect.
 
-### Make the tray work for you
+## Make the tray work for you
 
 - Show battery percentage or get a low-charge notification when Windows reports a reading.
 - Remember playback volume on reconnect and pause automation after a manual switch.

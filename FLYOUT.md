@@ -37,6 +37,8 @@ Click the **phone → PC** icon immediately after the phone’s name. Gray means
 
 ## Connections
 
+The Bluetooth button in the header turns the PC’s Bluetooth radio on or off from any tab. Green means on, red means off and gray means Windows cannot offer the toggle. On narrow windows, the icon and state stay visible. **Pair a device** opens Windows Bluetooth settings.
+
 Click a device to connect or disconnect. Use **…** to block automatic connections. **Blocking disables the whole selected device in Windows**, including manual use and other profiles, until unblocked. The change survives app exit and restart. Administrator approval is required. It does not remove pairing or disable the radio.
 
 Click a blocked row to unblock, then connect if needed. Windows may reconnect immediately. If the app is unavailable, open Device Manager, expand Bluetooth and enable the individual device. Turn off native BQC auto-connect for that device if you do not want BQC to try to connect on startup.

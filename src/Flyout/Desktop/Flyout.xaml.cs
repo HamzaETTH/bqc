@@ -13,6 +13,7 @@ public partial class Flyout : Window
     AnimationClock? refreshClock;
     bool scanning, refreshRequested, busy, quitting, menuOpen;
     Radio? radio;
+    bool readingRadio;
     double deviceHeight, deviceWidth;
     bool autoHeight;
     List<Device> devices = [];
@@ -66,7 +67,12 @@ public partial class Flyout : Window
                 if (IsVisible) Dispatcher.InvokeAsync(FitContent, DispatcherPriority.Loaded);
             };
         }
-        timer.Tick += (_, _) => Refresh();
+        timer.Tick += (_, _) =>
+        {
+            // The adapter itself can be added or removed without a StateChanged event.
+            RefreshRadio();
+            Refresh();
+        };
         Deactivated += (_, _) =>
         {
             if (!Topmost && !busy && !menuOpen && Devices.Visibility == Visibility.Visible) HidePanel();
@@ -97,6 +103,7 @@ public partial class Flyout : Window
     {
         Show();
         Activate();
+        RefreshRadio();
         timer.IsEnabled = Devices.Visibility == Visibility.Visible;
         if (timer.IsEnabled) Refresh(true);
         else if (SettingsPanel.IsVisible) RefreshMiddle();
@@ -121,6 +128,7 @@ public partial class Flyout : Window
         if (!IsVisible) return;
         timer.Stop();
         StopRefreshAnimation();
+        StopRadioWatch();
         Persist();
         Hide();
     }
@@ -131,6 +139,7 @@ public partial class Flyout : Window
         quitting = true;
         timer.Stop();
         StopRefreshAnimation();
+        StopRadioWatch();
         batteryTimer.Stop();
         StopWatching();
         CloseReceivers();
@@ -207,6 +216,7 @@ public partial class Flyout : Window
 
     void Reload(object sender, RoutedEventArgs e)
     {
+        RefreshRadio();
         if (Devices.Visibility == Visibility.Visible) Refresh(true);
         else if (SettingsPanel.Visibility == Visibility.Visible) RefreshMiddle();
         else LoadAudio();
@@ -255,8 +265,6 @@ public partial class Flyout : Window
             }
             if (found.Count == 0) Status.Text = "No paired Classic Bluetooth devices found.";
             else if (Status.Text.StartsWith("No paired")) Status.Text = "";
-            radio = (await Radio.GetRadiosAsync()).FirstOrDefault(r => r.Kind == RadioKind.Bluetooth);
-            DisplayRadio(radio?.State);
         }
         catch (Exception e) { Status.Text = e.Message; }
         finally
@@ -267,10 +275,54 @@ public partial class Flyout : Window
         }
     }
 
+    // The header stays live on every page. Only Devices runs the list timer.
+    async void RefreshRadio()
+    {
+        if (readingRadio || quitting || !IsVisible) return;
+        readingRadio = true;
+        try
+        {
+            var found = (await Radio.GetRadiosAsync()).FirstOrDefault(r => r.Kind == RadioKind.Bluetooth);
+            if (quitting || !IsVisible) return;
+            if (found != radio)
+            {
+                StopRadioWatch();
+                radio = found;
+                if (radio != null) radio.StateChanged += RadioChanged;
+            }
+            DisplayRadio(radio?.State);
+        }
+        catch (Exception e)
+        {
+            if (quitting || !IsVisible) return;
+            StopRadioWatch();
+            DisplayRadio(null);
+            Status.Text = e.Message;
+        }
+        finally { readingRadio = false; }
+    }
+
+    void StopRadioWatch()
+    {
+        if (radio != null) radio.StateChanged -= RadioChanged;
+        radio = null;
+    }
+
+    void RadioChanged(Radio sender, object args) => Dispatcher.InvokeAsync(() =>
+    {
+        if (sender == radio && IsVisible && !quitting) DisplayRadio(sender.State);
+    });
+
+    void RadioSlotChanged(object sender, SizeChangedEventArgs e) => FitRadioLabel();
+
+    void FitRadioLabel() => RadioLabel.Visibility =
+        RadioSlot.ActualWidth >= (RadioButton.IsEnabled ? 116 : 156) ? Visibility.Visible : Visibility.Collapsed;
+
     internal void DisplayRadio(RadioState? state)
     {
         RadioButton.IsEnabled = state is RadioState.On or RadioState.Off;
-        RadioStateText.Text = state?.ToString() ?? "unavailable";
+        RadioStateText.Text = state?.ToString() ?? "Unavailable";
+        FitRadioLabel();
         RadioButton.Background = state switch
         {
             RadioState.On => new SolidColorBrush(Color.FromRgb(20, 110, 73)),
@@ -278,16 +330,19 @@ public partial class Flyout : Window
             _ => Brushes.DimGray
         };
         AutomationProperties.SetName(RadioButton, "Bluetooth " + RadioStateText.Text);
+        RadioButton.ToolTip = RadioButton.IsEnabled ? "Toggle Bluetooth radio" : "Bluetooth " + RadioStateText.Text;
     }
 
     async void SwitchRadio(object sender, RoutedEventArgs e)
     {
-        if (radio == null || busy) return;
+        var target = radio;
+        if (target == null || busy) return;
         try
         {
             if (await Radio.RequestAccessAsync() != RadioAccessStatus.Allowed ||
-                await radio.SetStateAsync(radio.State == RadioState.On ? RadioState.Off : RadioState.On) != RadioAccessStatus.Allowed)
+                await target.SetStateAsync(target.State == RadioState.On ? RadioState.Off : RadioState.On) != RadioAccessStatus.Allowed)
                 Status.Text = "Windows denied radio control.";
+            if (target == radio) DisplayRadio(target.State);
             Refresh();
         }
         catch (Exception error) { Status.Text = error.Message; }
