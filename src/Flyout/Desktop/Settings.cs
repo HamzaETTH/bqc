@@ -81,8 +81,8 @@ public partial class Flyout
         AlertLevel.ItemsSource = Thresholds.Select(n => n == 0 ? "Low battery alerts off" : $"Alert at {n}% or lower").ToArray();
         AlertLevel.SelectedIndex = Math.Max(0, Array.IndexOf(Thresholds, options.Threshold));
         ShowBattery.IsChecked = options.BatteryIcon;
-        ThemeMode.ItemsSource = new[] { "System", "Light", "Dark" };
-        ThemeMode.SelectedItem = options.Theme;
+        ThemeChoice.ItemsSource = new[] { "System", "Light", "Dark" };
+        ThemeChoice.SelectedItem = options.Theme;
         RunAtLogin.IsChecked = File.Exists(StartupLink);
         Shortcut.IsEnabled = RunAtLogin.IsEnabled = MiddleClick.IsEnabled = tray != null;
         draftKey = options.KeyCode;
@@ -173,7 +173,7 @@ public partial class Flyout
             {
                 Threshold = Thresholds[AlertLevel.SelectedIndex],
                 BatteryIcon = ShowBattery.IsChecked == true,
-                Theme = (string)ThemeMode.SelectedItem,
+                Theme = (string)ThemeChoice.SelectedItem,
                 Middle = ((Target)MiddleClick.SelectedItem).Id,
                 Modifiers = draftModifiers, KeyCode = draftKey
             };

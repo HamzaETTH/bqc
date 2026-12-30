@@ -1,6 +1,14 @@
-# BQC custom flyout
+# BQC Plus user guide
 
-This fork adds a Windows 10 (2004+) / Windows 11 WPF flyout and a console client to BQC. Both need the .NET 8 Desktop Runtime. Keep all the published files together.
+This fork adds a Windows 10 (2004+) / Windows 11 WPF flyout and a console client to BQC. Both need the .NET 10 Desktop Runtime. Keep all the published files together.
+
+## Setup
+
+The [Windows x64 release](https://github.com/HamzaETTH/bqc/releases) is unsigned. Extract it to a writable folder and run `Bqc.Flyout.exe` once before using the CLI or starting hidden. Install the [x64 .NET 10 Desktop Runtime](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) if prompted.
+
+The ZIP leaves two Microsoft libraries out of the download. On first launch, BQC asks before fetching [Microsoft.Windows.SDK.NET.Ref 10.0.19041.87](https://www.nuget.org/packages/Microsoft.Windows.SDK.NET.Ref/10.0.19041.87) from NuGet. Read the [Windows SDK terms](https://aka.ms/WinSDKLicenseURL) before accepting. Choosing No exits without downloading anything. BQC checks the package's SHA-256 digest and extracts only `Microsoft.Windows.SDK.NET.dll` and `WinRT.Runtime.dll` beside the executable. It skips setup once both files exist. There is no ongoing update check.
+
+For offline use, build on a connected Windows PC with the command below and copy the complete publish folder to your own PC. To update, exit the previous copy from the tray and extract the release into an empty folder. Settings are stored separately. If the previous folder had a sign-in shortcut, turn it off in the old copy before moving and re-enable it in the new one.
 
 ## Run it
 
@@ -12,10 +20,10 @@ This fork adds a Windows 10 (2004+) / Windows 11 WPF flyout and a console client
 
 ## Settings
 
-Click the gear or right-click the blue tray glyph and choose **Settings**. Click **Save settings** after editing. The standalone tray supports a sign-in shortcut, system/light/dark appearance, a global shortcut and a middle-click action. Middle-click can toggle a specific paired device, open settings, show the flyout or do nothing. Click the shortcut field and press a combination with Ctrl, Alt or Win. Backspace clears it. The integrated Delphi host owns its own tray and shortcuts.
+Click the gear or right-click the blue and mint tray icon and choose **Settings**. Click **Save settings** after editing. The standalone tray supports a sign-in shortcut, system/light/dark appearance, a global shortcut and a middle-click action. Middle-click can toggle a specific paired device, open settings, show the flyout or do nothing. Click the shortcut field and press a combination with Ctrl, Alt or Win. Backspace clears it. The integrated Delphi host owns its own tray and shortcuts.
 
 - **Low battery** alerts use a threshold from 5% to 50%. A notification fires once per device at or below the threshold until a higher reading rearms it, the threshold changes or the app restarts. **Test alert** sends a sample notification. Windows notification settings may suppress popups.
-- **Tray battery** replaces the blue glyph with the percentage of the middle-click device, or the lowest reported level when that device has no reading. The glyph returns if no connected device reports a percentage. Alerts and the percentage require a battery reading from Windows. When either is enabled, the app listens for Bluetooth connection changes and checks charge once a minute in the background.
+- **Tray battery** replaces the tray icon with the percentage of the middle-click device, or the lowest reported level when that device has no reading. The glyph returns if no connected device reports a percentage. Alerts and the percentage require a battery reading from Windows. When either is enabled, the app listens for Bluetooth connection changes and checks charge once a minute in the background.
 - **Manual override** pauses rules separately for playback and recording for 5, 15, 30, 60 or 120 minutes. If you pick speakers in EarTrumpet, your microphone rule can still run. Choose **Resume** to end the pause early. Disconnecting the chosen device also ends the pause. Windows does not identify the reason for default changes. BQC infers a manual choice from an unexpected multimedia default while the active device list is unchanged. A change from another app can also count.
 - **Volume memory** samples active playback levels every two seconds and stores changes by endpoint ID in `%LOCALAPPDATA%\BQC\volumes.json`. It restores the last observed level when a device reconnects. It learns current levels at startup, leaves mute alone and never changes microphone gain. Very brief disconnects between checks can be missed.
 
@@ -65,9 +73,25 @@ The tray app uses software rendering to reduce memory use. Opening Devices alway
 
 The app changes system-wide console, multimedia and communications defaults. Applications with explicit output settings may ignore changes. Without manual override, an active rule can immediately replace a manual default change.
 
+## Performance checks
+
+The earlier flyout could keep scheduling frames after the refresh spinner disappeared. Explicitly removing its clock stopped those callbacks. Software rendering also reduced the memory used by the tray.
+
+In an isolated comparison on one Windows PC, both versions used .NET 8 Release builds. Each process opened and hid Devices four times with three paired devices and one phone audio source. These are medians for this fork before and after the rendering change, not comparisons with the original Delphi app.
+
+| Operation | Before | After |
+| --- | ---: | ---: |
+| First refresh after tray startup, 8 trials | 405 ms | 213 ms |
+| Repeat refresh, 24 trials | 85 ms | 95 ms |
+| Hide after repeat refresh, 24 trials | 39 ms | 3 ms |
+| Private memory after settling, 3 trials | 94.8 MiB | 57.7 MiB |
+| CPU time over 20 seconds hidden, 3 trials | 125 ms | 0 ms measured |
+
+The first refresh includes device and radio enumeration. Repeat refreshes were slightly slower. A separate check on the .NET 10 build used the same private desktop fixture, waited 12 seconds after hiding and observed three 20-second intervals. Private bytes ranged from 55.7 to 56.8 MiB, with zero scans and no increase in measured CPU time. Neither a tray icon in Explorer nor a global shortcut was registered in the fixture. These numbers depend on drivers and timer resolution. They exclude setup, active playback and opt-in background features.
+
 ## Build and test
 
-From the repository root with the .NET 8 SDK or newer,
+From the repository root with the .NET 10 SDK or newer,
 
 ```powershell
 dotnet publish src/Flyout/Desktop -c Release -o build_temp/portable
@@ -75,7 +99,11 @@ dotnet run --project tests/Flyout -c Release
 dotnet run --project tests/Flyout -c Release -- --live
 ```
 
-The live checks enumerate hardware and defaults without changing them. `Bqc.Flyout.exe --preview <existing-folder>` renders all four views with local device names. Keep these images private. `--smoke-test` starts the tray briefly with automation off. For a combined build use the RAD Studio toolchain described in README.md plus the .NET SDK. The batch scripts publish the companion with the host.
+Run `./package-flyout.ps1` in PowerShell to produce `build_temp/BQC-Plus-win-x64.zip`. The package script builds the standalone app only. The desktop and CLI share the Windows SDK version set in `src/Flyout/Directory.Build.props`. If upgrading it, update the matching download URL, digest and archive paths in `WindowsSupport.cs` and verify a fresh extraction.
+
+To regenerate the four public screenshots, run `Bqc.Flyout.exe --sample <existing-folder>` from a full publish folder. It uses example data without querying Bluetooth or changing audio rules. Rebuild the executable icon from `Desktop/Mark.xaml` with `pwsh -STA -File src/Flyout/BuildIcon.ps1`.
+
+The live checks enumerate hardware and defaults without changing them. `Bqc.Flyout.exe --preview <existing-folder>` renders all four views with local device names. Keep these images private. `--smoke-test` starts the tray briefly with automation off. For a combined build use the RAD Studio toolchain described in CLASSIC.md plus the .NET SDK. The batch scripts publish the companion with the host.
 
 To check idle behavior, use a test profile with optional automation off. Open Devices, hide it during a refresh and immediately reopen it. Confirm the new scan finishes and the spinner stops. Hide it again, let startup work settle and measure process CPU time and private bytes over 20 seconds. A hidden window should have no repeating render callbacks or device scans. Check that reopening still refreshes the list.
 

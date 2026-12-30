@@ -7,5 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Control/bqcctl.csproj" />
+    <EmbeddedResource Include="../Bqc.ico" LogicalName="Bqc.ico" />
   </ItemGroup>
 </Project>

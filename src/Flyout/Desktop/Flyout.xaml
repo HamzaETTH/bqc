@@ -1,13 +1,17 @@
 <Window x:Class="Bqc.Flyout"
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
- Title="Bluetooth Quick Connect" MinWidth="335" MinHeight="182"
+ Title="BQC Plus" MinWidth="335" MinHeight="182"
  WindowStyle="None" ResizeMode="CanResize" ShowInTaskbar="False" UseLayoutRounding="True"
  Background="{DynamicResource Panel}" Foreground="{DynamicResource Text}" FontFamily="Segoe UI" FontSize="13">
  <WindowChrome.WindowChrome>
   <WindowChrome CaptionHeight="0" ResizeBorderThickness="5" GlassFrameThickness="0" CornerRadius="0" />
  </WindowChrome.WindowChrome>
  <Window.Resources>
+  <ResourceDictionary>
+  <ResourceDictionary.MergedDictionaries>
+   <ResourceDictionary Source="Mark.xaml"/>
+  </ResourceDictionary.MergedDictionaries>
   <SolidColorBrush x:Key="Panel" Color="#222224"/>
   <SolidColorBrush x:Key="Text" Color="#FAFAFA"/>
   <SolidColorBrush x:Key="Sub" Color="#BDBDC3"/>
@@ -99,6 +103,7 @@
     <ControlTemplate.Triggers><Trigger Property="IsHighlighted" Value="True"><Setter Property="Background" Value="{DynamicResource Line}"/></Trigger></ControlTemplate.Triggers>
    </ControlTemplate></Setter.Value></Setter>
   </Style>
+  </ResourceDictionary>
  </Window.Resources>
  <Border Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Line}" BorderThickness="1">
   <DockPanel Margin="6">
@@ -111,10 +116,8 @@
       <TextBlock.RenderTransform><RotateTransform x:Name="RefreshRotation"/></TextBlock.RenderTransform>
      </TextBlock>
     </Button>
-    <Viewbox DockPanel.Dock="Left" Width="17" Height="18" Margin="5,0,5,0" VerticalAlignment="Center">
-     <Path Data="M6,7 L25,22 16,29 16,3 25,10 6,25" Stroke="#6EC4FF" StrokeThickness="3.6" StrokeLineJoin="Round"/>
-    </Viewbox>
-    <TextBlock VerticalAlignment="Center" Text="Bluetooth Quick Connect" FontWeight="SemiBold"/>
+    <Image DockPanel.Dock="Left" Width="18" Height="18" Margin="5,0,6,0" Source="{StaticResource BqcMark}"/>
+    <TextBlock VerticalAlignment="Center" Text="BQC Plus" FontWeight="SemiBold" ToolTip="Bluetooth and audio controls"/>
    </DockPanel>
    <DockPanel DockPanel.Dock="Top" x:Name="PausePanel" Margin="8,2" Visibility="Collapsed">
     <Button DockPanel.Dock="Right" Click="ResumeClick" Content="Resume" Foreground="{DynamicResource Accent}"/>
@@ -267,7 +270,10 @@
    </ScrollViewer>
    <ScrollViewer x:Name="SettingsPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Margin="10,4">
     <StackPanel>
-     <TextBlock Text="Audio" FontWeight="SemiBold" Foreground="{DynamicResource Accent}"/>
+     <DockPanel>
+      <Button DockPanel.Dock="Right" Content="About and licenses" Click="AboutClick" Padding="6,2" Foreground="{DynamicResource Sub}"/>
+      <TextBlock Text="Audio" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource Accent}"/>
+     </DockPanel>
      <TextBlock Text="Pause rules after a manual device change" Style="{StaticResource Label}"/>
      <ComboBox x:Name="HoldTime" AutomationProperties.Name="Manual override duration"/>
      <CheckBox x:Name="Memory" Content="Restore each playback device’s volume on reconnect"/>
@@ -286,7 +292,7 @@
       <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
       <StackPanel>
        <TextBlock Text="Appearance" Style="{StaticResource Label}"/>
-       <ComboBox x:Name="ThemeMode" AutomationProperties.Name="Appearance"/>
+       <ComboBox x:Name="ThemeChoice" AutomationProperties.Name="Appearance"/>
       </StackPanel>
       <StackPanel Grid.Column="2">
        <TextBlock Text="Flyout shortcut" Style="{StaticResource Label}"/>

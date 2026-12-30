@@ -20,9 +20,10 @@ public partial class Flyout
         tray = icon;
         SetIcon(null);
         tray.ContextMenuStrip = new Forms.ContextMenuStrip();
-        tray.ContextMenuStrip.Items.Add("Open BQC", null, (_, _) => Reveal());
+        tray.ContextMenuStrip.Items.Add("Open BQC Plus", null, (_, _) => Reveal());
         tray.ContextMenuStrip.Items.Add("Settings", null, (_, _) => OpenSettings());
         tray.ContextMenuStrip.Items.Add("Resume automatic switching", null, (_, _) => automation.Resume());
+        tray.ContextMenuStrip.Items.Add("About and licenses", null, (_, _) => ShowNotices());
         tray.ContextMenuStrip.Items.Add("Exit", null, async (_, _) => await Exit());
         tray.MouseClick += (_, e) =>
         {
@@ -32,6 +33,16 @@ public partial class Flyout
         tray.Visible = true;
         if (!SetShortcut(options)) Notify("BQC shortcut unavailable", "Choose another shortcut in Settings.");
     }
+
+    private void AboutClick(object sender, RoutedEventArgs e) => ShowNotices();
+
+    private static void ShowNotices() => MessageBox.Show(
+        "BQC Plus • An independent fork of pozitronik/bqc\n" +
+        "© BQC contributors. Flyout changes © 2026 HamzaETTH.\n\n" +
+        "You may modify and redistribute this program under the GNU GPL version 3. " +
+        "It comes without warranty.\n\n" +
+        "See LICENSE.txt and NOTICE.txt in the application folder for the license and credits.",
+        "About BQC Plus", MessageBoxButton.OK, MessageBoxImage.Information);
 
     private void OpenSettings()
     {
@@ -163,7 +174,7 @@ public partial class Flyout
     private void SetIcon(Device? device)
     {
         if (tray == null) return;
-        var label = device == null ? "BQC • Bluetooth Quick Connect" : $"BQC • {device.Name} • {device.Battery}%";
+        var label = device == null ? "BQC Plus • Bluetooth and audio controls" : $"BQC Plus • {device.Name} • {device.Battery}%";
         if (iconText == label) return;
         var old = currentIcon;
         currentIcon = MakeIcon(device?.Battery);
@@ -177,6 +188,12 @@ public partial class Flyout
     {
         // Match the shell's small-icon metrics to avoid resampling the HICON mask.
         var size = Forms.SystemInformation.SmallIconSize;
+        if (level == null)
+        {
+            using var stream = typeof(Flyout).Assembly.GetManifestResourceStream("Bqc.ico")!;
+            using var icon = new Drawing.Icon(stream, size);
+            return (Drawing.Icon)icon.Clone();
+        }
         using var image = new Drawing.Bitmap(size.Width, size.Height, Drawing.Imaging.PixelFormat.Format32bppPArgb);
         using (var g = Drawing.Graphics.FromImage(image))
         {
@@ -185,19 +202,12 @@ public partial class Flyout
             g.PixelOffsetMode = Drawing.Drawing2D.PixelOffsetMode.Half;
             g.SmoothingMode = Drawing.Drawing2D.SmoothingMode.AntiAlias;
             var blue = Drawing.Color.FromArgb(110, 196, 255);
-            if (level is int percent)
-            {
-                using var brush = new Drawing.SolidBrush(percent <= 15 ? Drawing.Color.Orange : blue);
-                using var font = new Drawing.Font("Segoe UI", percent == 100 ? 17 : 23, Drawing.FontStyle.Bold, Drawing.GraphicsUnit.Pixel);
-                using var format = new Drawing.StringFormat { Alignment = Drawing.StringAlignment.Center, LineAlignment = Drawing.StringAlignment.Center };
-                g.TextRenderingHint = Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-                g.DrawString(percent.ToString(), font, brush, new Drawing.PointF(16, 15), format);
-            }
-            else
-            {
-                using var pen = new Drawing.Pen(blue, 3.6f) { LineJoin = Drawing.Drawing2D.LineJoin.Round };
-                g.DrawLines(pen, new Drawing.PointF[] { new(6, 7), new(25, 22), new(16, 29), new(16, 3), new(25, 10), new(6, 25) });
-            }
+            var percent = level.Value;
+            using var brush = new Drawing.SolidBrush(percent <= 15 ? Drawing.Color.Orange : blue);
+            using var font = new Drawing.Font("Segoe UI", percent == 100 ? 17 : 23, Drawing.FontStyle.Bold, Drawing.GraphicsUnit.Pixel);
+            using var format = new Drawing.StringFormat { Alignment = Drawing.StringAlignment.Center, LineAlignment = Drawing.StringAlignment.Center };
+            g.TextRenderingHint = Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+            g.DrawString(percent.ToString(), font, brush, new Drawing.PointF(16, 15), format);
         }
         var handle = image.GetHicon();
         try { using var raw = Drawing.Icon.FromHandle(handle); return (Drawing.Icon)raw.Clone(); }

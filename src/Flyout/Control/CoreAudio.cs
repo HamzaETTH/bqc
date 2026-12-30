@@ -1,3 +1,4 @@
+// Adapted from Chris Poulter's bluetooth-audio-switch. See BluetoothAudioSwitch.LICENSE.txt.
 using System.Runtime.InteropServices;
 
 namespace BluetoothAudioSwitch.Interop;

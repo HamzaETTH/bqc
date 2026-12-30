@@ -45,16 +45,22 @@ internal static class Program
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         try
         {
-            if (args is ["--preview", var directory])
+            if (args is ["--preview" or "--sample", var directory])
             {
-                var sample = new Flyout(new(new Rules()));
-                sample.RenderPreview(directory);
+                if (args[0] == "--sample") Flyout.RenderSample(directory);
+                else new Flyout(new(new Rules())).RenderPreview(directory);
                 return 0;
             }
 
             using var mutex = new Mutex(true, @"Local\Bqc.Flyout", out bool first);
             using var signal = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\Bqc.Flyout.Toggle");
             if (!first) { if (args.Length == 0) signal.Set(); return 0; }
+
+            if (!WindowsSupport.IsInstalled)
+            {
+                if (args.Length != 0) throw new InvalidOperationException("Run Bqc.Flyout.exe once to finish setup.");
+                if (!WindowsSupport.Install()) return 0;
+            }
 
             var window = new Flyout(Preferences.Load());
             var handle = new WindowInteropHelper(window).EnsureHandle();
@@ -87,7 +93,7 @@ internal static class Program
         }
         catch (Exception e)
         {
-            if (args is ["--preview", var dir]) File.WriteAllText(Path.Combine(dir, "error.txt"), e.ToString());
+            if (args is ["--preview" or "--sample", var dir]) File.WriteAllText(Path.Combine(dir, "error.txt"), e.ToString());
             else MessageBox.Show(e.Message, "BQC could not start");
             return 1;
         }

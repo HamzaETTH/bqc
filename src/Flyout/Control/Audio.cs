@@ -1,3 +1,4 @@
+// Kernel streaming adapted from Chris Poulter's bluetooth-audio-switch. See BluetoothAudioSwitch.LICENSE.txt.
 using System.Runtime.InteropServices;
 using BluetoothAudioSwitch.Interop;
 

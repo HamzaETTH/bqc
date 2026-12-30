@@ -1,6 +1,30 @@
-BQC custom flyout and automation, GPL-3.0. See LICENSE.txt.
+BQC Plus
+
+Original Bluetooth Quick Connect, copyright its authors and contributors.
+https://github.com/pozitronik/bqc
+
+Independent fork by HamzaETTH, modified December 14–30, 2026.
+Copyright (c) 2026 HamzaETTH for the changes. They add a Windows flyout,
+CLI, optional host integration, phone playback, device management, audio
+rules, battery features and idle rendering fixes.
+
+You may modify and redistribute this work under the GNU General Public
+License version 3. It comes without warranty. See LICENSE.txt. Matching
+source and build instructions are available alongside each release at
+https://github.com/HamzaETTH/bqc/releases
+
 CoreAudio.cs and the Bluetooth kernel streaming implementation in Audio.cs
 are adapted from Chris Poulter's bluetooth-audio-switch (MIT).
 See BluetoothAudioSwitch.LICENSE.txt and https://github.com/chrispoulter/bluetooth-audio-switch.
 The other reference projects informed behavior only. No code from
 WindowsAudioSwitcher, PauseMyBluetooth, SoundSwitch or EarTrumpet is bundled.
+
+The .NET app host is from dotnet/runtime. See DotNet.LICENSE.txt.
+The Windows Desktop Runtime is installed separately. The public ZIP
+does not include Microsoft.Windows.SDK.NET.dll or WinRT.Runtime.dll.
+Microsoft supplies these components under separate terms via NuGet.
+https://www.nuget.org/packages/Microsoft.Windows.SDK.NET.Ref/10.0.19041.87
+https://aka.ms/WinSDKLicenseURL
+
+Bluetooth is a registered trademark of Bluetooth SIG, Inc.
+This independent fork is unaffiliated with the upstream project and the SIG.

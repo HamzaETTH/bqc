@@ -20,6 +20,7 @@ try
             break;
         default:
             Console.WriteLine("bqcctl list [--json] | audio | connect|disconnect|toggle|block|unblock <exact name or address>");
+            Console.WriteLine("BQC contributors and HamzaETTH (2026). Redistribution permitted under GNU GPL v3. No warranty. See LICENSE.txt and NOTICE.txt.");
             return args is ["--help"] ? 0 : 1;
     }
     return 0;

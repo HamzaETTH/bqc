@@ -474,17 +474,24 @@ public partial class Flyout : Window
         PopulateSettings(devices);
         var radios = Task.Run(async () => await Radio.GetRadiosAsync()).GetAwaiter().GetResult();
         DisplayRadio(radios.FirstOrDefault(r => r.Kind == RadioKind.Bluetooth)?.State);
-        var endpoints = Audio.Read();
+        RenderTabs(directory, Audio.Read(), 1);
+    }
+
+    void RenderTabs(string directory, List<Endpoint> endpoints, int scale)
+    {
         Fill(Outputs, AppOutput, endpoints.Where(d => !d.Input));
         Fill(Inputs, AppInput, endpoints.Where(d => d.Input));
+        if (Profiles.Items.Count > 0) Profiles.SelectedIndex = 0;
         foreach (var tab in new[] { DevicesTab, PriorityTab, AppsTab, SettingsTab })
         {
             Page(tab);
+            // Leave space for the final row when rendering offscreen without a window.
+            if (scale > 1 && tab == SettingsTab) Height = Math.Max(Height, 540);
             var root = (FrameworkElement)Content;
             root.Measure(new Size(Width, Height));
             root.Arrange(new Rect(0, 0, Width, Height));
             root.UpdateLayout();
-            var bitmap = new RenderTargetBitmap((int)Width, (int)Height, 96, 96, PixelFormats.Pbgra32);
+            var bitmap = new RenderTargetBitmap((int)Width * scale, (int)Height * scale, 96 * scale, 96 * scale, PixelFormats.Pbgra32);
             bitmap.Render(root);
             var encoder = new PngBitmapEncoder();
             encoder.Frames.Add(BitmapFrame.Create(bitmap));
